@@ -30,9 +30,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <glib/gstdio.h>
 #include <string.h>
 
-#ifdef MAC_INTEGRATION
-	#include "xmi_resources_mac.h"
-#endif
 
 
 void xmi_escape_ratios_calculation_fortran(xmi_inputFPtr inputFPtr, xmi_hdf5FPtr hdf5FPtr, xmi_escape_ratios **escape_ratios, char *input_string, xmi_main_options *options, xmi_escape_ratios_options ero);
@@ -593,11 +590,7 @@ int xmi_get_escape_ratios_file(char **filePtr, int create_file) {
 	char *dir;
 
 	if (file == NULL) {
-#ifdef MAC_INTEGRATION
-		const gchar *data_dir = xmi_resources_mac_get_user_data_dir();
-#else
 		const gchar *data_dir = g_get_user_data_dir();
-#endif
 		file = g_strdup_printf("%s" G_DIR_SEPARATOR_S "XMI-MSIM" G_DIR_SEPARATOR_S "xmimsim-escape-ratios.h5", data_dir);
 		*filePtr = file;
 	}

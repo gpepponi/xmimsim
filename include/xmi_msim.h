@@ -49,15 +49,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmi_job.h"
 #include "xmi_batch.h"
 
-#ifdef XMI_MSIM_MAC_INTEGRATION
-#include "xmi_resources_mac.h"
-#endif
 
-// Windows currently only works through the installer, MSYS2 is only meant for building, not for running...
-// This may change in the future though...
-#ifdef _WIN32
-#include "xmi_registry_win.h"
-#endif
+#include "xmi_paths.h"
 
 #ifdef XMI_MSIM_HAVE_GOOGLE_ANALYTICS
 #include "xmi_google_analytics.h"

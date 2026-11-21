@@ -43,7 +43,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
   #define _UNICODE
   #define UNICODE
   #include <windows.h>
-  #include "xmi_registry_win.h"
   #include <Shlobj.h>
   //bugfix in mingw headers
   #ifndef SHGFP_TYPE_CURRENT
@@ -242,7 +241,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 	else if (options->verbose)
-		g_fprintf(stdout,"XML catalog loaded\n");
+		g_fprintf(stdout,"XML DTD resolver ready\n");
 
 
 	//get the name of the HDF5 data file

@@ -42,9 +42,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
   #include "xmi_google_analytics.h"
 #endif
 
-#ifdef MAC_INTEGRATION
-  #include "xmi_resources_mac.h"
-#endif
 
 #ifdef __APPLE__
   #include "xmimsim-gui-osx.h"
@@ -52,7 +49,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #ifdef G_OS_WIN32
   #include <locale.h>
-  #include "xmi_registry_win.h"
 #endif
 
 #if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)

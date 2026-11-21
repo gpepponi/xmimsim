@@ -38,15 +38,10 @@ xmimsiminclude_HEADERS = xmi_random.h \
 			 xmi_gobject.h \
 			 xmi_job.h \
 			 xmi_batch.h \
+			 xmi_paths.h \
 			 $(NULL)
 
-if OS_WINDOWS
-xmimsiminclude_HEADERS += xmi_registry_win.h
-endif
 
-if ENABLE_MAC_APP
-xmimsiminclude_HEADERS += xmi_resources_mac.h
-endif
 
 if ENABLE_GOOGLE_ANALYTICS
 xmimsiminclude_HEADERS += xmi_google_analytics.h

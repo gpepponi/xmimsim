@@ -21,14 +21,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmimsim-gui-plugins-engine.h"
 #include <libpeas/peas.h>
 
-#ifdef MAC_INTEGRATION
-  #include "xmi_resources_mac.h"
-#endif
 
-#ifdef G_OS_WIN32
-  #include <windows.h>
-  #include "xmi_registry_win.h"
-#endif
+#include "xmi_paths.h"
 
 struct _XmiMsimGuiPluginsEngine {
 	PeasEngine parent_instance;
@@ -59,22 +53,6 @@ static void plugin_load(PeasPluginInfo *info, XmiMsimGuiPluginsEngine *engine) {
 	}
 }
 
-#ifdef G_OS_WIN32
-// inspired by gobject-introspection...
-
-static HMODULE libxmimsimgui_dll = NULL;
-
-#ifdef DLL_EXPORT
-
-BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved);
-
-BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
-	if (fdwReason == DLL_PROCESS_ATTACH)
-		libxmimsimgui_dll = hinstDLL;
-	return TRUE;
-}
-#endif
-#endif
 
 static void xmi_msim_gui_plugins_engine_init(XmiMsimGuiPluginsEngine *engine) {
 	GError *error = NULL;
@@ -82,21 +60,12 @@ static void xmi_msim_gui_plugins_engine_init(XmiMsimGuiPluginsEngine *engine) {
 
 	peas_engine_enable_loader(PEAS_ENGINE(engine), "python3");
 
-	/* Require XMI-MSIM's typelibs. */
-	// TODO FIXME for Windows/macOS, this will be complicated and will require fooling around with g_irepository_prepend_search_path (https://developer.gnome.org/gi/stable/GIRepository.html#g-irepository-prepend-search-path)
-#ifdef G_OS_WIN32
-	gchar *installation_dir = g_win32_get_package_installation_directory_of_module(libxmimsimgui_dll);
-	gchar *xmimsim_typelib_dir = g_build_filename(installation_dir, "lib", "girepository-1.0", NULL);
-	g_irepository_prepend_search_path(xmimsim_typelib_dir);
+	/* Require XMI-MSIM's typelibs: look first in the installation they
+	 * belong to, wherever it was moved to */
+	gchar *xmimsim_typelib_dir = xmi_msim_get_path(XMI_MSIM_PATH_TYPELIBDIR);
+	if (g_file_test(xmimsim_typelib_dir, G_FILE_TEST_IS_DIR))
+		g_irepository_prepend_search_path(xmimsim_typelib_dir);
 	g_free(xmimsim_typelib_dir);
-	g_free(installation_dir);
-#elif defined(MAC_INTEGRATION)
-	gchar *resource_path = xmi_application_get_resource_path();
-	gchar *xmimsim_typelib_dir = g_build_filename(resource_path, "lib", "girepository-1.0", NULL);
-	g_irepository_prepend_search_path(xmimsim_typelib_dir);
-	g_free(xmimsim_typelib_dir);
-	g_free(resource_path);
-#endif
 
 	for (i = 0 ; i < G_N_ELEMENTS(gir_pairs) ; i++) {
 		g_debug("Loading %s-%s", gir_pairs[i].namespace, gir_pairs[i].version);
@@ -114,19 +83,7 @@ static void xmi_msim_gui_plugins_engine_init(XmiMsimGuiPluginsEngine *engine) {
 	gchar *sources_dir = NULL;
 
 	// system-wide plugins
-#ifdef G_OS_WIN32
-	if (xmi_registry_win_query(XMI_REGISTRY_WIN_SOURCES, &sources_dir) == 0) {
-		g_critical("Could not get sources location in registry!");
-		return;
-	}
-#elif defined(MAC_INTEGRATION)
-	if (xmi_resources_mac_query(XMI_RESOURCES_MAC_SOURCES, &sources_dir) == 0) {
-		g_critical("Could not get sources location in resources!");
-		return;
-	}
-#else
-	sources_dir = g_strdup(XMIMSIM_SOURCES_DEFAULT);
-#endif
+	sources_dir = xmi_msim_get_path(XMI_MSIM_PATH_GUI_SOURCES_DIR);
 	peas_engine_add_search_path(PEAS_ENGINE(engine), sources_dir, NULL);
 	g_free(sources_dir);
 

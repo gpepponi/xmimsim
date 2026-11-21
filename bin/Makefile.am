@@ -18,9 +18,6 @@
 
 AM_CPPFLAGS = -I${top_srcdir}/include -I${top_builddir}/include -I${top_srcdir}/src -I${top_builddir}/src -I${top_srcdir}/bin -DG_LOG_DOMAIN=\"XmiMsimGui\"
 AM_CXXFLAGS = -std=gnu++11
-if ENABLE_MAC_APP
-AM_LDFLAGS = -Wl,-headerpad_max_install_names -framework Cocoa
-endif
 AM_CFLAGS = $(WSTRICT_CFLAGS)
 
 NULL=
@@ -127,7 +124,6 @@ libxmimsim_gui_la_CPPFLAGS = \
 	@xraylib_CFLAGS@ \
 	@xml2_CFLAGS@ \
 	@libsoup_CFLAGS@ \
-	-DXMIMSIM_SOURCES_DEFAULT=\"$(plugindir)\" \
 	$(NULL)
 
 libxmimsim_gui_la_LDFLAGS = \
@@ -291,7 +287,6 @@ xmimsim_CPPFLAGS = @OPENMPI_CFLAGS@ \
 		 @OPENMP_CFLAGS@ \
 		 @gmodule_CFLAGS@ \
 		 @libsoup_CFLAGS@ \
-		 -DXMIMSIM_HDF5_DEFAULT=\"$(datadir)/xmimsim/xmimsimdata.h5\" \
 		 $(AM_CPPFLAGS)
 xmimsim_LDADD = ../src/libxmimsim.la \
 		@OPENMPI_LIBADD@ \
@@ -299,9 +294,7 @@ xmimsim_LDADD = ../src/libxmimsim.la \
 		@gmodule_LIBS@ \
 		@xraylib_LIBS@
 xmimsim_LDFLAGS = $(AM_LDFLAGS)
-if !ENABLE_MAC_APP
 xmimsim_LDFLAGS += @OPENMPI_LDFLAGS@
-endif
 if OS_WINDOWS
 xmimsim_LDFLAGS += -Wl,-subsystem,windows
 endif
@@ -324,7 +317,6 @@ xmimsim_pymca_CPPFLAGS = @glib2_CFLAGS@ \
 		       @xml2_CFLAGS@ \
 		       @libsoup_CFLAGS@ \
 		       @OPENMP_CFLAGS@ \
-		       -DXMIMSIM_HDF5_DEFAULT=\"$(datadir)/xmimsim/xmimsimdata.h5\" \
 		       $(AM_CPPFLAGS)
 
 xmsi2xrmc_SOURCES = xmsi2xrmc.c

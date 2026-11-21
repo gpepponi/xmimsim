@@ -28,9 +28,6 @@
 #include <xmi_aux.h>
 #include <string.h>
 
-#ifdef MAC_INTEGRATION
-#include "xmi_resources_mac.h"
-#endif
 
 #if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
 #include "xmimsim-gui-updater.h"
@@ -425,11 +422,7 @@ int xmimsim_gui_create_prefs_file(GKeyFile *keyfile, gchar *prefs_file) {
 static gchar *xmimsim_gui_get_user_defined_layer_filename(void) {
 	gchar *file;
 
-#ifdef MAC_INTEGRATION
-        const gchar *config_dir = xmi_resources_mac_get_user_data_dir();
-#else
         const gchar *config_dir = g_get_user_config_dir();
-#endif
 
 	gchar *prefs_dir = g_strdup_printf("%s" G_DIR_SEPARATOR_S "XMI-MSIM",config_dir);
 	file = g_strdup_printf("%s" G_DIR_SEPARATOR_S "user-defined-layers.ini",prefs_dir);
@@ -1381,11 +1374,7 @@ void xmimsim_gui_launch_preferences(GtkWindow *parent) {
 
 char *xmimsim_gui_get_preferences_filename(void) {
 
-#ifdef MAC_INTEGRATION
-        const gchar *config_dir = xmi_resources_mac_get_user_data_dir();
-#else
         const gchar *config_dir = g_get_user_config_dir();
-#endif
 
 	//first check if the preferences file exists!
 	gchar *prefs_dir = g_strdup_printf("%s" G_DIR_SEPARATOR_S "XMI-MSIM",config_dir);

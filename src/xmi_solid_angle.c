@@ -28,17 +28,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 #ifdef G_OS_WIN32
-  #include "xmi_registry_win.h"
   #include "windows.h"
 #endif
+#include "xmi_paths.h"
 
 #include <hdf5.h>
 #include "xmi_aux.h"
 #include "xmi_xml.h"
 #include <xraylib.h>
-#ifdef MAC_INTEGRATION
-  #include "xmi_resources_mac.h"
-#endif
 
 typedef struct {
 	xmi_solid_angle **solid_angles;
@@ -68,12 +65,7 @@ int xmi_solid_angle_calculation_metal(xmi_inputFPtr inputFPtr, xmi_solid_angle *
 		metal_lib = g_strdup(metal_lib_env);
 	}
 	else {
-#if defined(MAC_INTEGRATION)
-		if (xmi_resources_mac_query(XMI_RESOURCES_MAC_METAL_LIB, &metal_lib) == 0)
-			return 0;
-#else
-		metal_lib = g_strdup(XMI_METAL_LIB);
-#endif
+		metal_lib = xmi_msim_get_path(XMI_MSIM_PATH_PLUGINDIR);
 	}
 	module_path = g_strdup_printf("%s" G_DIR_SEPARATOR_S "%s.%s", metal_lib, "xmimsim-metal", G_MODULE_SUFFIX);
 	module = g_module_open(module_path, 0);
@@ -123,15 +115,7 @@ int xmi_solid_angle_calculation_cl(xmi_inputFPtr inputFPtr, xmi_solid_angle **so
 		opencl_lib = g_strdup(opencl_lib_env);
 	}
 	else {
-#ifdef G_OS_WIN32
-		if (xmi_registry_win_query(XMI_REGISTRY_WIN_OPENCL_LIB, &opencl_lib) == 0)
-			return 0;
-#elif defined(MAC_INTEGRATION)
-		if (xmi_resources_mac_query(XMI_RESOURCES_MAC_OPENCL_LIB, &opencl_lib) == 0)
-			return 0;
-#else
-		opencl_lib = g_strdup(XMI_OPENCL_LIB);
-#endif
+		opencl_lib = xmi_msim_get_path(XMI_MSIM_PATH_PLUGINDIR);
 	}
 	module_path = g_strdup_printf("%s" G_DIR_SEPARATOR_S "%s.%s", opencl_lib, "xmimsim-cl", G_MODULE_SUFFIX);
 	module = g_module_open(module_path, 0);
@@ -813,11 +797,7 @@ int xmi_get_solid_angle_file(char **filePtr, int create_file) {
 	char *dir;
 
 	if (file == NULL) {
-#ifdef MAC_INTEGRATION
-		const gchar *data_dir = xmi_resources_mac_get_user_data_dir();
-#else
 		const gchar *data_dir = g_get_user_data_dir();
-#endif
 		file = g_strdup_printf("%s" G_DIR_SEPARATOR_S "XMI-MSIM" G_DIR_SEPARATOR_S "xmimsim-solid-angles.h5", data_dir);
 		*filePtr = file;
 	}

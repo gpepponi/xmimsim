@@ -25,10 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <glib/gstdio.h>
 #include <gmodule.h>
 
-#ifdef G_OS_WIN32
-  #include "xmi_registry_win.h"
-#endif
-
 // Silence Apple's warning about the deprecation of OpenCL.
 #define CL_SILENCE_DEPRECATION
 

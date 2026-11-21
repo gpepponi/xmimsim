@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "xmi_paths.h"
 #include "config.h"
 #include "xmi_solid_angle.h"
 #include "xmi_data_structs.h"
@@ -27,9 +28,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #import <Metal/Metal.h>
 
-#ifdef MAC_INTEGRATION
-  #include "xmi_resources_mac.h"
-#endif
 
 #include "xmi_resources.h"
 
@@ -78,13 +76,9 @@ G_MODULE_EXPORT int xmi_solid_angle_calculation_metal(xmi_inputFPtr inputFPtr, x
 			metal_kernel = g_strdup(metal_kernel_env);
 		}
 		else {
-#if defined(MAC_INTEGRATION)
-			if (xmi_resources_mac_query(XMI_RESOURCES_MAC_METAL_KERNEL, &metal_kernel) == 0) {
-				return 0;
-			}
-#else
-			metal_kernel = g_strdup(XMI_METAL_KERNEL);
-#endif
+			gchar *pkgdatadir = xmi_msim_get_path(XMI_MSIM_PATH_PKGDATADIR);
+			metal_kernel = g_build_filename(pkgdatadir, "xmi_kernels.metallib", NULL);
+			g_free(pkgdatadir);
 		}
 
 		if (xmo->verbose)

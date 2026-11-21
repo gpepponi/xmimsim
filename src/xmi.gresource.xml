@@ -10,6 +10,9 @@
 		<file alias="threefry.h">Random123/threefry.h</file>
 		<file>xmi_kernels.cl</file>
 	</gresource>
+	<gresource prefix="/com/github/tschoonj/xmimsim/xml">
+		<file alias="xmimsim-1.0.dtd">../xml/xmimsim-1.0.dtd</file>
+	</gresource>
 	<gresource prefix="/com/github/tschoonj/xmimsim/xslt">
 		<file alias="xmso2xmsi.xml">../xml/xmso2xmsi.xml</file>
 		<file alias="xmso2spe.xml">../xml/xmso2spe.xml</file>

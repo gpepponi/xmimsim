@@ -233,27 +233,6 @@ fi
 
 AM_CONDITIONAL(ENABLE_UPDATER,[test "x$JSONGLIB_FOUND" = xyes && test "x$LIBSOUP_FOUND" = xyes])
 
-AC_ARG_ENABLE([mac-integration],[AS_HELP_STRING([--enable-mac-integration],[build without mac-integration])],[enable_mac_integration=$enableval],[enable_mac_integration=no])
-
-GTK_MAC_INTEGRATION_FOUND=no
-if test "x$GTK_FOUND" = xyes ; then
-	#check for quartz backend
-	_gdk_tgt=""
-	_gdk_tgt_all=`$PKG_CONFIG --variable=targets gdk-3.0`
-	case "$_gdk_tgt_all" in
-		quartz)
-			_gdk_tgt=quartz
-		;;
-	esac
-
-	if test "x$_gdk_tgt" = xquartz && test "x$enable_mac_integration" = xyes ; then
-		AC_DEFINE([MAC_INTEGRATION], [], [Building as macOS App])
-		AC_DEFINE([XMI_MSIM_MAC_INTEGRATION], [], [Building as macOS App])
-		GTK_MAC_INTEGRATION_FOUND=yes
-	fi
-fi
-AM_CONDITIONAL([ENABLE_MAC_APP],[test "x$GTK_MAC_INTEGRATION_FOUND" = xyes])
-
 AC_ARG_ENABLE([google-analytics],[AS_HELP_STRING([--disable-google-analytics],[build without google analytics support])],[enable_google_analytics=$enableval],[enable_google_analytics=check])
 
 GOOGLE_ANALYTICS_FOUND=no
@@ -274,18 +253,6 @@ if test "x$enable_google_analytics" != xno ; then
 		])
 fi
 AM_CONDITIONAL([ENABLE_GOOGLE_ANALYTICS],[test "x$GOOGLE_ANALYTICS_FOUND" = xyes])
-
-# quicklook support -> need GTKmm3 and PLplot!
-QUICKLOOK_DEPS_FOUND=
-if test "x$GTK_FOUND" = xyes ; then
-	PKG_CHECK_MODULES(QUICKLOOK, cairo-quartz libxml-2.0 plplot,[
-		QUICKLOOK_DEPS_FOUND=yes
-		AC_MSG_NOTICE([Building with Quicklook support])
-	], [
-		QUICKLOOK_DEPS_FOUND=no
-	])
-fi
-AM_CONDITIONAL([ENABLE_QUICKLOOK],[test "x$QUICKLOOK_DEPS_FOUND" = xyes])
 
 #check for headers
 AC_CHECK_HEADER(stdio.h,,[AC_MSG_ERROR([Required header not found on the system])])
@@ -362,12 +329,6 @@ AC_CHECK_TYPE([ptrdiff_t],,[AC_MSG_ERROR([ptrdiff_t type not found])])
 ACX_PTHREAD(,
 	[AC_MSG_ERROR([POSIX threads are required for building the xmimsim package])]
 )
-
-#search for xmlcatalog
-AC_CHECK_PROG([XMLCATALOG],[xmlcatalog],[xmlcatalog],[fail])
-if test x$XMLCATALOG = xfail ; then
-	AC_MSG_ERROR([xmlcatalog was not found. This should be a part of the libxml2 installation which was detected on the system. Consider verifying your PATH variable.])
-fi
 
 #check program for icons
 if test x$OS_WINDOWS = x1 ; then
@@ -624,13 +585,9 @@ AC_CONFIG_FILES([ 	Makefile
 			xml/Makefile
 			etc/Makefile
 			etc/be.ugent.xmi.harvester.plist
-			windows/Makefile
 			xmimsim.spec
 			icons/Makefile
 			libxmimsim.pc
-			osx/Makefile
-			osx/Info.plist
-			osx/quicklook/Makefile
 			custom-detector-response/Makefile
 			examples/Makefile
 			tests/Makefile
@@ -644,24 +601,7 @@ fi
 
 AC_CONFIG_HEADERS([config.h include/xmi_config.h])
 
-if test x$OS_WINDOWS = "x1" ; then
-	abs_top_builddir_win=`pwd -W`
-	AC_SUBST(abs_top_builddir_win)
-	abs_top_srcdir_win=`AS_DIRNAME([$0])`
-	cd $abs_top_srcdir_win
-	abs_top_srcdir_win=`pwd -W`
-	cd $abs_top_builddir_win
-	AC_SUBST(abs_top_srcdir_win)
-	cd
-	abs_homedir_win=`pwd -W`
-	AC_SUBST(abs_homedir_win)
-	cd $abs_top_builddir_win
-	AS_VAR_IF(MINGW_PREFIX, [], AC_MSG_ERROR([Missing required variable: MINGW_PREFIX!]))
-  	AC_ARG_VAR(MINGW_PREFIX, [])
-	mingw_prefix_win=`cygpath -w $MINGW_PREFIX`
-  	AC_SUBST(mingw_prefix_win)
-fi
-
-
+# runtime location of the installation prefix (xmi_paths.c)
+AC_SEARCH_LIBS([dladdr], [dl])
 
 AC_OUTPUT

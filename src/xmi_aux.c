@@ -21,13 +21,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmi_aux.h"
 #include "xmi_data_structs.h"
 #include "xmi_error.h"
+#include "xmi_paths.h"
 #include <stdio.h>
 #include <glib/gstdio.h>
 #include <hdf5.h>
 
-#ifdef MAC_INTEGRATION
-  #include "xmi_resources_mac.h"
-#endif
 
 
 void *xmi_memdup(const void *mem, size_t bytes) {
@@ -630,15 +628,8 @@ GQuark xmi_msim_error_quark(void) {
  * Returns: full path to the xmimsim executable
  */
 gchar* xmi_get_xmimsim_path(void) {
-	gchar *xmimsim_executable = NULL;
-#ifdef MAC_INTEGRATION
-	if (xmi_resources_mac_query(XMI_RESOURCES_MAC_XMIMSIM_EXEC, &xmimsim_executable) == 0) {
-		xmimsim_executable = NULL;
-	}
-#else
-	xmimsim_executable = g_find_program_in_path("xmimsim");
-#endif
-	return xmimsim_executable;
+	/* XMIMSIM_EXEC, installed next to this library, or found in PATH */
+	return xmi_msim_get_path(XMI_MSIM_PATH_XMIMSIM_EXEC);
 }
 
 GError* xmi_error_convert_xrl_to_glib(xrl_error *error) {
@@ -658,24 +649,6 @@ void xmi_object_unref(gpointer obj, gchar *strloc) {
 	g_object_unref(obj);
 }
 
-#ifdef G_OS_WIN32
-#include <windows.h>
-
-static HMODULE libxmimsim_dll = NULL;
-
-#ifdef DLL_EXPORT
-
-BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved);
-
-BOOL WINAPI
-DllMain (HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
-	if (fdwReason == DLL_PROCESS_ATTACH)
-		libxmimsim_dll = hinstDLL;
-	return TRUE;
-}
-#endif
-#endif
-
 #if defined(HAVE_JSONGLIB) || defined(HAVE_GOOGLE_ANALYTICS)
 SoupSession* xmi_soup_session_new(const gchar *user_agent) {
 	SoupSession *session = soup_session_new_with_options(
@@ -684,31 +657,6 @@ SoupSession* xmi_soup_session_new(const gchar *user_agent) {
 		NULL);
 
 	g_object_set(session, "ssl-use-system-ca-file", TRUE, NULL);
-
-	if (g_getenv("XMIMSIM_USE_SYSTEM_CA_FILE") == NULL) {
-#if defined(G_OS_WIN32) || defined(MAC_INTEGRATION)
-#if defined(G_OS_WIN32)
-		gchar *module_dir = g_win32_get_package_installation_directory_of_module(libxmimsim_dll);
-		gchar *ca_file = g_build_filename(module_dir, "GTK", "ssl", "certs", "ca-bundle.crt", NULL);
-		g_free(module_dir);
-#elif defined(MAC_INTEGRATION)
-		gchar *resource_path = xmi_application_get_resource_path();
-		gchar *ca_file = g_build_filename(resource_path, "etc", "openssl", "cert.pem", NULL);
-		g_free(resource_path);
-#endif
-		GError *error = NULL;
-		GTlsDatabase *db = g_tls_file_database_new(ca_file, &error);
-		if (error) {
-			g_warning("Could not create TLS database for %s -> %s", ca_file, error->message);
-			g_error_free(error);
-		}
-		else {
-			g_object_set(session, "tls-database", db, "ssl-use-system-ca-file", FALSE, NULL);
-			g_object_unref(db);
-		}
-		g_free(ca_file);
-#endif
-	}
 
 	return session;
 }

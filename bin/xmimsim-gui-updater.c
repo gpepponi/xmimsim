@@ -29,11 +29,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <math.h>
 #include <string.h>
 #include <stdlib.h>
-#ifdef MAC_INTEGRATION
-	#include "xmi_resources_mac.h"
-	#include <CoreFoundation/CoreFoundation.h>
-	#include <CoreServices/CoreServices.h>
-#endif
 
 
 #ifdef G_OS_WIN32
@@ -100,18 +95,7 @@ static void stop_button_clicked_cb(GtkButton *button, struct DownloadVars *dv) {
 
 static void exit_button_clicked_cb(GtkButton *button, struct DownloadVars *dv) {
 	gtk_dialog_response(GTK_DIALOG(dv->update_dialog), GTK_RESPONSE_QUIT);
-#ifdef MAC_INTEGRATION
-	gchar *file = g_strdup_printf("file://%s",dv->download_location);
-	CFURLRef url = CFURLCreateWithBytes (
-      	NULL,
-      	(UInt8*)file,
-      	strlen(file),
-      	kCFStringEncodingUTF8,
-      	NULL
-    	);
-  	LSOpenCFURLRef(url,NULL);
-  	CFRelease(url);
-#elif defined(G_OS_WIN32)
+#if   defined(G_OS_WIN32)
 	// TODO: use ShellExecuteW to deal with unicode download_location...
 	ShellExecuteW(NULL, L"runas", g_utf8_to_utf16(dv->download_location, -1, NULL, NULL, NULL), NULL, NULL, SW_SHOWNORMAL);
 #endif
@@ -583,13 +567,7 @@ int xmi_msim_gui_updater_download_updates_dialog(XmiMsimGuiApplication *app, gch
 	const gchar *downloadfolder;
 
 
-#if defined(MAC_INTEGRATION)
-	//Mac OS X
-	filename = g_strdup_printf("XMI-MSIM-%s.dmg",max_version);
-	//filename = g_strdup_printf("XMI-MSIM.dmg");
-	downloadfolder = xmi_resources_mac_get_user_downloads_dir();
-
-#elif defined(G_OS_WIN32)
+#if   defined(G_OS_WIN32)
 	//Win 32
   #ifdef _WIN64
 	filename = g_strdup_printf("XMI-MSIM-%s-win64.exe",max_version);
@@ -657,10 +635,7 @@ static void download_url_cb(SoupSession *session, SoupMessage *msg, gpointer use
 
 void xmi_msim_gui_updater_check_download_url_async(GtkListStore *store, gchar *download_url, GAsyncReadyCallback callback, gpointer user_data) {
 	gchar *url = NULL;
-#if defined(MAC_INTEGRATION)
-	//Mac OS X
-	url = g_strdup_printf("%s/XMI-MSIM-%s.dmg", download_url, VERSION);
-#elif defined(G_OS_WIN32)
+#if   defined(G_OS_WIN32)
 	url = g_strdup_printf("%s/XMI-MSIM-%s-win64.exe", download_url, VERSION);
 #else
 	//Linux??

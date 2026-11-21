@@ -23,18 +23,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmi_error.h"
 #include <libxml/xmlmemory.h>
 #include <libxml/parser.h>
-#include <libxml/catalog.h>
+#include <libxml/parserInternals.h>
+#include "xmi_resources.h"
 #include <libxml/globals.h>
 #include <libxml/xpath.h>
 #include <math.h>
 #include <glib.h>
 #include <search.h>
 
-#ifdef G_OS_WIN32
-#include "xmi_registry_win.h"
-#elif defined(MAC_INTEGRATION)
-#include "xmi_resources_mac.h"
-#endif
 
 #define SVG_DEFAULT_WIDTH 540
 #define SVG_DEFAULT_HEIGHT 300
@@ -58,7 +54,6 @@ static int xmi_read_input_detector(xmlDocPtr doc, xmlNodePtr nodePtr, xmi_detect
 static int xmi_read_output_spectrum(xmlDocPtr doc, xmlNodePtr nodePtr, xmi_output *output, int conv, GError **error);
 static int xmi_read_output_history(xmlDocPtr doc, xmlNodePtr nodePtr, xmi_fluorescence_line_counts **history, int *nhistory, GError **error);
 
-#ifndef QUICKLOOK
 static float e2c(double energy, double * channels, double * energies, int nchannels );
 static float i2c(double intensity, double maximum_log, double minimum_log);
 
@@ -66,9 +61,6 @@ static xmlNodePtr xmi_new_child_printf(xmlNodePtr nodePtr, const xmlChar *node_n
 static void xmi_new_prop_printf(xmlNodePtr nodePtr, const xmlChar *prop_name, const gchar *message_format, ...) G_GNUC_PRINTF(3, 4);
 static xmlNodePtr xmi_new_child_with_index_printf(xmlNodePtr nodePtr, const xmlChar *node_name, unsigned int _index, const gchar *message_format, ...) G_GNUC_PRINTF(4, 5);
 static void xmi_new_prop_with_index_printf(xmlNodePtr nodePtr, const xmlChar *prop_name, unsigned int _index, const gchar *message_format, ...) G_GNUC_PRINTF(4, 5);
-#endif
-
-static gboolean xml_catalog_loaded = FALSE;
 
 static void handle_error(GError **error) {
 	xmlErrorPtr _xmlError = xmlGetLastError();
@@ -80,86 +72,51 @@ static void handle_error(GError **error) {
 	}
 }
 
-static gboolean xmi_xmlCatalogAdd(const gchar *path, GError **error) {
-	const xmlChar uriStartString[] = "http://www.xmi.UGent.be/xml/";
-	char *rewritePrefix = g_filename_to_uri(path, NULL, error);
+/*
+ * The XMI-MSIM DTD is embedded in the library as a GResource: a libxml2
+ * entity loader serves it for the system identifier used in all XMI-MSIM
+ * files (http://www.xmi.UGent.be/xml/xmimsim-1.0.dtd). No XML catalog, no
+ * installed DTD and no network access are needed, wherever the library is
+ * installed or run from.
+ */
+static xmlExternalEntityLoader default_entity_loader = NULL;
 
-	if (rewritePrefix == NULL)
-		return FALSE;
-
-	if (xmlCatalogAdd(BAD_CAST "catalog", NULL, NULL) == -1) {
-		handle_error(error);
-		return FALSE;
+static xmlParserInputPtr xmi_entity_loader(const char *URL, const char *ID, xmlParserCtxtPtr ctxt) {
+	if (URL != NULL && g_str_has_suffix(URL, "xmimsim-1.0.dtd")) {
+		static gchar *dtd = NULL; /* loaded once, kept for the lifetime of the process */
+		if (dtd == NULL) {
+			GBytes *bytes = g_resource_lookup_data(xmi_get_resource(), "/com/github/tschoonj/xmimsim/xml/xmimsim-1.0.dtd", G_RESOURCE_LOOKUP_FLAGS_NONE, NULL);
+			if (bytes != NULL) {
+				gsize size;
+				const gchar *data = g_bytes_get_data(bytes, &size);
+				dtd = g_strndup(data, size);
+				g_bytes_unref(bytes);
+			}
+		}
+		if (dtd != NULL) {
+			xmlParserInputPtr input = xmlNewStringInputStream(ctxt, BAD_CAST dtd);
+			if (input != NULL)
+				return input;
+		}
 	}
-
-	if (xmlCatalogAdd(BAD_CAST "rewriteURI", BAD_CAST uriStartString, BAD_CAST rewritePrefix) == -1) {
-		handle_error(error);
-		return FALSE;
-	}
-
-	g_free(rewritePrefix);
-
-	return TRUE;
+	return default_entity_loader(URL, ID, ctxt);
 }
 
+/**
+ * xmi_xmlLoadCatalog:
+ * @error: return location for a GError, or NULL
+ *
+ * Makes the XMI-MSIM DTD available for validating XMSI, XMSO and XMSA
+ * files. Kept under its historical name: no XML catalog is involved anymore.
+ *
+ * Returns: %TRUE
+ */
 gboolean xmi_xmlLoadCatalog(GError **error) {
-	gboolean rv = FALSE;
-
-	if (xml_catalog_loaded)
-		return TRUE;
-
-	// look first for environment variable
-	const gchar *xmi_catalog_path = g_getenv("XMI_CATALOG_PATH");
-	if (xmi_catalog_path != NULL) {
-		return xmi_xmlCatalogAdd(xmi_catalog_path, error);
+	if (default_entity_loader == NULL) {
+		default_entity_loader = xmlGetExternalEntityLoader();
+		xmlSetExternalEntityLoader(xmi_entity_loader);
 	}
-
-#ifdef G_OS_WIN32
-
-	char *share;
-
-	if (xmi_registry_win_query(XMI_REGISTRY_WIN_SHARE, &share) == 0) {
-		g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "Could not get Share folder location from registry");
-		return FALSE;
-	}
-
-	rv = xmi_xmlCatalogAdd(share, error);
-	g_free(share);
-
-#elif defined(QUICKLOOK)
-// this function is not required for the quicklook plugin
-#elif defined(MAC_INTEGRATION)
-
-	gchar *resource_path = xmi_application_get_resource_path();
-	if (resource_path == NULL) {
-		g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "Could not get resource path from bunle");
-		return FALSE;
-	}
-
-	GString *resource_path_string = g_string_new(resource_path);
-	g_free(resource_path);
-	g_string_append(resource_path_string, "/");
-
-	rv = xmi_xmlCatalogAdd(resource_path_string->str, error);
-
-	g_string_free(resource_path_string, TRUE);
-
-#else
-	char catalog[] = XMI_CATALOG;
-
-	if (xmlLoadCatalog(catalog) != 0) {
-		handle_error(error);
-		rv = FALSE;
-	}
-	else
-		rv = TRUE;
-
-#endif
-
-	if (rv == TRUE)
-		xml_catalog_loaded = TRUE;
-
-	return rv;
+	return TRUE;
 }
 
 static int xmi_read_output_spectrum(xmlDocPtr doc, xmlNodePtr spectrumPtr, xmi_output *output, int conv, GError **error) {
@@ -668,11 +625,9 @@ static int xmi_read_input_geometry(xmlDocPtr doc, xmlNodePtr node, xmi_geometry 
 		subnode = xmlNextElementSibling(subnode);
 	}
 
-#ifndef QUICKLOOK
 	//normalize vectors to avoid problems later on...
 	xmi_normalize_vector_double((*geometry)->n_sample_orientation, 3);
 	xmi_normalize_vector_double((*geometry)->n_detector_orientation, 3);
-#endif
 	return 1;
 }
 
@@ -1249,7 +1204,6 @@ static int xmi_read_input_layer(xmlDocPtr doc, xmlNodePtr node, xmi_layer *layer
 
 	}
 
-#ifndef QUICKLOOK
 	//sort!
 	sorted_Z_ind = xmi_sort_idl_int(Z, n_elements);
 	layer->n_elements = n_elements;
@@ -1265,11 +1219,6 @@ static int xmi_read_input_layer(xmlDocPtr doc, xmlNodePtr node, xmi_layer *layer
 	g_free(sorted_Z_ind);
 	g_free(Z);
 	g_free(weight);
-#else
-	layer->n_elements = n_elements;
-	layer->Z = Z;
-	layer->weight = weight;
-#endif
 
 	return 1;
 }
@@ -1333,7 +1282,6 @@ xmi_input* xmi_input_read_from_xml_file(const char *xmsifile, GError **error) {
 		return NULL;
 	}
 
-#ifndef QUICKLOOK
 	if (xmi_input_validate(input) != 0) {
 		g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error validating input data");
 		xmlFreeParserCtxt(ctx);
@@ -1341,7 +1289,6 @@ xmi_input* xmi_input_read_from_xml_file(const char *xmsifile, GError **error) {
 		xmi_input_free(input);
 		return NULL;
 	}
-#endif
 
 	xmlFreeParserCtxt(ctx);
 	xmlFreeDoc(doc);
@@ -1349,7 +1296,6 @@ xmi_input* xmi_input_read_from_xml_file(const char *xmsifile, GError **error) {
 	return input;
 }
 
-#ifndef QUICKLOOK
 /**
  * xmi_input_write_to_xml_string:
  * @input: an xmi_input instance.
@@ -1800,7 +1746,6 @@ int xmi_write_input_xml_body(xmlDocPtr doc, xmlNodePtr subroot, xmi_input *input
 
 	return 1;
 }
-#endif
 
 /**
  * xmi_input_read_from_xml_string: (constructor):
@@ -1860,7 +1805,6 @@ xmi_input* xmi_input_read_from_xml_string(const char *xmsistring, GError **error
 		return NULL;
 	}
 
-#ifndef QUICKLOOK
 	if (xmi_input_validate(input) != 0) {
 		g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error validating input data");
 		xmlFreeParserCtxt(ctx);
@@ -1868,7 +1812,6 @@ xmi_input* xmi_input_read_from_xml_string(const char *xmsistring, GError **error
 		xmi_input_free(input);
 		return NULL;
 	}
-#endif
 
 	xmlFreeParserCtxt(ctx);
 	xmlFreeDoc(doc);
@@ -1876,7 +1819,6 @@ xmi_input* xmi_input_read_from_xml_string(const char *xmsistring, GError **error
 	return input;
 }
 
-#ifndef QUICKLOOK
 int xmi_write_input_xml_svg(xmlDocPtr doc, xmlNodePtr subroot, xmi_input *input, char *name, int interaction,
 double *channels, double maximum2, GError **error) {
 
@@ -2019,7 +1961,6 @@ static float i2c(double intensity, double maximum_log, double minimum_log) {
 
 	return val;
 }
-#endif
 
 /**
  * xmi_output_read_from_xml_file: (constructor):
@@ -2120,7 +2061,6 @@ int xmi_read_input_xml_body(xmlDocPtr doc, xmlNodePtr root, xmi_input *input, GE
 	}
 	return 1;
 }
-#ifndef QUICKLOOK
 int xmi_write_default_comments(xmlDocPtr doc, xmlNodePtr root_node, GError **error) {
 	gchar *timestring;
 	gchar *text;
@@ -2144,7 +2084,6 @@ int xmi_write_default_comments(xmlDocPtr doc, xmlNodePtr root_node, GError **err
 
 	return 1;
 }
-#endif
 
 /**
  * xmi_read_output_xml_body:
@@ -2234,7 +2173,6 @@ gboolean xmi_read_output_xml_body(xmlDocPtr doc, xmlNodePtr root, xmi_output *op
 	if (xmi_read_input_xml_body(doc, xpathObj->nodesetval->nodeTab[0], op->input, error) == 0)
 		return 0;
 
-#ifndef QUICKLOOK
 	if (xmi_input_validate(op->input) != 0) {
 		xmlFreeDoc(doc);
 		xmlXPathFreeContext(xpathCtx);
@@ -2243,7 +2181,6 @@ gboolean xmi_read_output_xml_body(xmlDocPtr doc, xmlNodePtr root, xmi_output *op
 		g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error validating input data");
 		return 0;
 	}
-#endif
 	op->ninteractions = op->input->general->n_interactions_trajectory;
 
 	xmlXPathFreeObject(xpathObj);
@@ -2476,7 +2413,6 @@ xmi_archive* xmi_archive_read_from_xml_file(const char *xmsafile, GError **error
 	return ar;
 }
 
-#ifndef QUICKLOOK
 /**
  * xmi_archive_write_to_xml_file:
  * @archive: an xmi_archive instance.
@@ -2636,7 +2572,6 @@ static void xmi_new_prop_with_index_printf(xmlNodePtr nodePtr, const xmlChar *pr
 	}
 	g_free(prop_name_full);
 }
-#endif
 
 int xmi_cmp_struct_xmi_energy_discrete(const void *a, const void *b) {
 	double diff;

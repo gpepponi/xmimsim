@@ -27,7 +27,7 @@ check_PROGRAMS = \
 TEST_EXTENSIONS = .py
 PY_LOG_COMPILER = $(PYTHON)
 AM_PY_LOG_FLAGS = -Wignore
-AM_TESTS_ENVIRONMENT = XMIMSIM_USE_SYSTEM_CA_FILE='1' ABS_TOP_SRCDIR='$(abs_top_srcdir)' HDF5_DATA_DIR='$(abs_top_builddir)/tests' XMI_CATALOG_PATH='$(abs_top_srcdir)/xml/' LD_LIBRARY_PATH='${top_builddir}/src/.libs:${LD_LIBRARY_PATH}' DYLD_LIBRARY_PATH='${top_builddir}/src/.libs' PATH='${PATH}:${top_builddir}/src/.libs' PYTHONPATH='${top_builddir}/python:${top_builddir}/python/.libs' GI_TYPELIB_PATH='${top_builddir}/src' ; export LD_LIBRARY_PATH DYLD_LIBRARY_PATH PATH PYTHONPATH GI_TYPELIB_PATH XMI_CATALOG_PATH HDF5_DATA_DIR ABS_TOP_SRCDIR XMIMSIM_USE_SYSTEM_CA_FILE ;
+AM_TESTS_ENVIRONMENT = ABS_TOP_SRCDIR='$(abs_top_srcdir)' HDF5_DATA_DIR='$(abs_top_builddir)/tests' LD_LIBRARY_PATH='${top_builddir}/src/.libs:${LD_LIBRARY_PATH}' DYLD_LIBRARY_PATH='${top_builddir}/src/.libs' PATH='${PATH}:${top_builddir}/src/.libs' PYTHONPATH='${top_builddir}/python:${top_builddir}/python/.libs' GI_TYPELIB_PATH='${top_builddir}/src' ; export LD_LIBRARY_PATH DYLD_LIBRARY_PATH PATH PYTHONPATH GI_TYPELIB_PATH HDF5_DATA_DIR ABS_TOP_SRCDIR ;
 
 if OS_WINDOWS
 AM_TESTS_ENVIRONMENT += XMIMSIM_EXEC='$(abs_top_builddir)/bin/.libs/xmimsim.exe' ; export XMIMSIM_EXEC ;

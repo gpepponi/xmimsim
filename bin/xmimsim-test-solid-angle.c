@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmi_solid_angle.h"
 #include "xmi_xml.h"
 #include "xmi_random.h"
+#include "xmi_paths.h"
 #include <unistd.h>
 
 
@@ -54,7 +55,8 @@ int main(int argc, char *argv[]) {
 	}
 
 	//read from HDF5 file what needs to be read in
-	if (xmi_init_from_hdf5(XMIMSIM_HDF5_DEFAULT,inputFPtr,&hdf5FPtr) == 0) {
+	gchar *hdf5_file = xmi_msim_get_path(XMI_MSIM_PATH_HDF5_DATA);
+	if (xmi_init_from_hdf5(hdf5_file,inputFPtr,&hdf5FPtr) == 0) {
 		fprintf(stderr,"Could not initialize from hdf5 data file\n");
 		return 1;
 	}

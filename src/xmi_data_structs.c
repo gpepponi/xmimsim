@@ -334,7 +334,6 @@ gboolean xmi_energy_continuous_equals(xmi_energy_continuous *a, xmi_energy_conti
 	return TRUE;
 }
 
-#ifndef QUICKLOOK
 
 /**
  * xmi_input_equals:
@@ -391,7 +390,6 @@ XmiInputFlags xmi_input_compare(xmi_input *A, xmi_input *B) {
 
 
 }
-#endif
 
 /**
  * xmi_composition_new: (constructor)
@@ -1367,7 +1365,6 @@ void xmi_input_print(xmi_input *input, FILE *fPtr) {
 
 #define ARRAY2D_FORTRAN(array,i,j,Ni,Nj) (array[(Nj)*(i)+(j)])
 #define ARRAY3D_FORTRAN(array,i,j,k,Ni,Nj,Nk) (array[(Nj)*(Nk)*(i-1)+(Nk)*(j-1)+(k-1)])
-#ifndef QUICKLOOK
 xmi_output* xmi_output_raw2struct(xmi_input *input, double *brute_history, double *var_red_history,double **channels_conv, double *channels_unconv, char *inputfile, int use_zero_interactions ) {
 
 	xmi_output* output = g_malloc0(sizeof(xmi_output));
@@ -1516,7 +1513,6 @@ xmi_output* xmi_output_raw2struct(xmi_input *input, double *brute_history, doubl
 	g_free(uniqZ);
 	return output;
 }
-#endif
 
 void xmi_fluorescence_line_counts_free(xmi_fluorescence_line_counts *history, int nhistory) {
 	int i,j;
@@ -2250,7 +2246,6 @@ void xmi_energy_continuous_free(xmi_energy_continuous *A) {
 	g_free(A);
 }
 
-#ifndef QUICKLOOK
 /**
  * xmi_geometry_equals:
  * @A: first xmi_geometry struct to check for equality
@@ -2523,7 +2518,6 @@ double xmi_output_get_counts_for_element_line(xmi_output *output, int Z, int lin
 	return 0.0;
 }
 
-#endif
 int xmi_cmp_int(const void *a, const void *b) {
 	return *((int *) a) - *((int *) b);
 }
@@ -2546,7 +2540,6 @@ static const xmi_main_options __default_main_options = {
         .use_default_seeds = 0
 };
 
-#ifndef QUICKLOOK
 /**
  * xmi_main_options_new: (constructor)
  *
@@ -2591,7 +2584,6 @@ void xmi_main_options_copy(xmi_main_options *A, xmi_main_options **B) {
 		return;
 	(*B)->custom_detector_response = g_strdup(A->custom_detector_response);
 }
-#endif
 
 /**
  * xmi_batch_single_data_new: (constructor)

@@ -22,9 +22,6 @@ jobs:
         gui:
           - enable
           - disable
-        mac_integration:
-          - enable
-          - disable
         updater:
           - enable
           - disable
@@ -34,12 +31,6 @@ jobs:
         exclude:
           - gui: disable
             updater: enable
-          - gui: disable
-            mac_integration: enable
-          - opencl: disable
-            mac_integration: enable
-          - updater: disable
-            mac_integration: enable
           - gui: enable
             rng: fgsl
         include:
@@ -50,7 +41,7 @@ jobs:
             updater: enable
             extra_deps: tschoonj/tap/gtkmm-plplot libpeas json-glib
   
-    name: "GUI: ${{ matrix.gui }} OpenCL: ${{ matrix.opencl }} RNG: ${{ matrix.rng}} Update: ${{ matrix.updater }} App: ${{ matrix.mac_integration }}"
+    name: "GUI: ${{ matrix.gui }} OpenCL: ${{ matrix.opencl }} RNG: ${{ matrix.rng}} Update: ${{ matrix.updater }}"
     env:
       HOMEBREW_CURL_RETRIES: 5
     steps:
@@ -85,7 +76,7 @@ jobs:
           git clone https://github.com/tschoonj/xmimsim.wiki.git
           cd xmimsim
           autoreconf -fi
-          ./configure --${{ matrix.gui }}-gui --${{ matrix.updater}}-updater --disable-google-analytics --${{ matrix.mac_integration }}-mac-integration --enable-custom-detector-response --disable-static --enable-introspection SHELL=/usr/local/bin/bash
+          ./configure --${{ matrix.gui }}-gui --${{ matrix.updater}}-updater --disable-google-analytics --enable-custom-detector-response --disable-static --enable-introspection SHELL=/usr/local/bin/bash
           make
           make check
         env:

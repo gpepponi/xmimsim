@@ -135,7 +135,6 @@ fi || :
 %{_bindir}/xmsi2xrmc
 %{_bindir}/xmsa2xmso
 %{_datadir}/xmimsim/xmimsim-1.0.dtd
-%{_datadir}/xmimsim/xmimsim_cat.xml
 %{_datadir}/xmimsim/examples/*xmsi
 %{_datadir}/xmimsim/examples/*xmso
 %{_datadir}/xmimsim/examples/mendeljev.py*
