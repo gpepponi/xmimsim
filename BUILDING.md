@@ -1,0 +1,93 @@
+# Building XMI-MSIM with Meson
+
+XMI-MSIM builds with [Meson](https://mesonbuild.com) (>= 0.60) and Ninja.
+
+## Dependencies
+
+Required: a C compiler and a Fortran 2003 compiler with OpenMP (gcc/gfortran,
+or Homebrew LLVM clang with gfortran on macOS), pkg-config, glib/gio (>= 2.40),
+libxml2, libxslt, HDF5, [xraylib](https://github.com/tschoonj/xraylib) with its
+Fortran 2003 bindings (>= 4.0), and [easyRNG](https://github.com/tschoonj/easyRNG)
+(built with Fortran support) or FGSL.
+
+Optional: gtkmm-plplot-2.0 and libpeas-1.0 (GUI), gobject-introspection
+(Python bindings), OpenCL, Metal (macOS), MPI, libsoup-2.4 (test suite).
+
+## Build, test, install
+
+```sh
+meson setup build --prefix="$HOME/xmimsim"
+meson compile -C build
+meson test -C build            # downloads test data; some tests take minutes
+meson install -C build
+```
+
+Each configuration gets its own build directory, so several can coexist:
+
+```sh
+meson setup build-nogui -Dgui=disabled
+meson setup build-debug --buildtype=debug
+```
+
+The test suite looks for its data files in `../xmimsim.wiki` next to the source
+tree first (`git clone https://github.com/tschoonj/xmimsim.wiki.git`) and
+downloads them otherwise.
+
+### macOS (Homebrew)
+
+```sh
+brew install meson ninja pkg-config gcc llvm hdf5 glib libxml2 libxslt
+BREW=$(brew --prefix)
+export FC=gfortran CC=$BREW/opt/llvm/bin/clang CXX=$BREW/opt/llvm/bin/clang++ OBJC=$BREW/opt/llvm/bin/clang
+export LDFLAGS="-L$BREW/opt/llvm/lib -Wl,-rpath,$BREW/opt/llvm/lib"
+export PKG_CONFIG_PATH="/path/to/xraylib-and-easyRNG/lib/pkgconfig:$PKG_CONFIG_PATH"
+meson setup build --prefix="$HOME/xmimsim"
+```
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `gui` | auto | GTK3 interface (gtkmm-plplot-2.0, libpeas-1.0) |
+| `introspection` | auto | GObject introspection data (Python bindings) |
+| `opencl` | auto | OpenCL solid angle plug-in |
+| `metal` | auto | Metal solid angle plug-in (macOS) |
+| `mpi` | disabled | MPI support in `xmimsim` |
+| `rng` | auto | `easyRNG` or `fgsl` |
+| `custom-detector-response` | false | example detector response plug-ins |
+| `updater` | disabled | GUI update checker |
+| `google-analytics` | disabled | usage event tracking |
+| `tests` | true | test suite (needs libsoup-2.4) |
+| `relocatable` | true | rpaths relative to the executables |
+
+Set them with `-Dname=value` at setup, or later with `meson configure build -Dname=value`.
+
+## Relocatable installs
+
+The installed tree can be moved: executables find `libxmimsim` through an rpath
+relative to themselves (`$ORIGIN` / `@loader_path`), and the library finds its
+data files and plug-ins relative to its own location. Environment variables
+override every location:
+
+| Variable | Default |
+|---|---|
+| `XMIMSIM_HDF5_DATA` | `<prefix>/share/xmimsim/xmimsimdata.h5` |
+| `XMIMSIM_DATA_DIR` | `<prefix>/share/xmimsim` |
+| `XMIMSIM_PLUGIN_DIR` | `<libdir>/xmimsim` |
+| `XMIMSIM_EXEC` | `<prefix>/bin/xmimsim` |
+| `XMIMSIM_GUI_SOURCES_DIR` | `<libdir>/xmimsim-gui/sources` |
+| `XMIMSIM_TYPELIB_DIR` | `<libdir>/girepository-1.0` |
+
+On Linux, dependencies installed outside the standard library directories
+must be on `LD_LIBRARY_PATH`, or linked with an extra rpath
+(`-Dc_link_args=-Wl,-rpath,/path/to/deps/lib`). Python programs using the
+introspection bindings from a moved tree need `LD_LIBRARY_PATH` (Linux) or
+`DYLD_LIBRARY_PATH` (macOS) pointing at its library directory.
+
+## After installing
+
+Generate the interaction database once (takes several minutes):
+
+```sh
+$HOME/xmimsim/bin/xmimsim-db $HOME/xmimsim/share/xmimsim/xmimsimdata.h5
+```
