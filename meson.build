@@ -242,6 +242,12 @@ endif
 
 configure_file(output: 'config.h', configuration: cdata)
 
+if os_darwin and get_option('relocatable')
+  # meson install gives our dylibs absolute install names; switch them, and
+  # the references to them, to @rpath so that the rpaths above take effect
+  meson.add_install_script(find_program('src/macos-relocatable.py'), bindir, libdir)
+endif
+
 # ---------------------------------------------------------------------------
 # pkg-config files
 # ---------------------------------------------------------------------------
