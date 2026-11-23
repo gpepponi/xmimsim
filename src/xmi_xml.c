@@ -1245,7 +1245,7 @@ xmi_input* xmi_input_read_from_xml_file(const char *xmsifile, GError **error) {
 		return NULL;
 	}
 
-	if ((doc = xmlCtxtReadFile(ctx, xmsifile, NULL, XML_PARSE_DTDVALID | XML_PARSE_NOBLANKS | XML_PARSE_DTDATTR)) == NULL) {
+	if ((doc = xmlCtxtReadFile(ctx, xmsifile, NULL, XMI_XML_PARSE_OPTIONS)) == NULL) {
 		xmlFreeParserCtxt(ctx);
 		handle_error(error);
 		return NULL;
@@ -1359,7 +1359,6 @@ gboolean xmi_input_write_to_xml_file(xmi_input *input, const char *xmsifile, GEr
 		handle_error(error);
 		return FALSE;
 	}
-	xmlThrDefIndentTreeOutput(2);
 	if ((dtd = xmlCreateIntSubset(doc, BAD_CAST  "xmimsim", NULL, BAD_CAST "http://www.xmi.UGent.be/xml/xmimsim-1.0.dtd")) == NULL) {
 		fprintf(stderr,"Error creating DTD\n");
 		handle_error(error);
@@ -1593,7 +1592,6 @@ gboolean xmi_output_write_to_xml_file(xmi_output *output, const char *xmsofile, 
 		handle_error(error);
 		return FALSE;
 	}
-	xmlThrDefIndentTreeOutput(2);
 	if ((dtd = xmlCreateIntSubset(doc, BAD_CAST  "xmimsim-results", NULL, BAD_CAST "http://www.xmi.UGent.be/xml/xmimsim-1.0.dtd")) == NULL) {
 		fprintf(stderr,"Error creating DTD\n");
 		handle_error(error);
@@ -1768,7 +1766,7 @@ xmi_input* xmi_input_read_from_xml_string(const char *xmsistring, GError **error
 		return NULL;
 	}
 
-	if ((doc = xmlCtxtReadDoc(ctx, BAD_CAST xmsistring, "weirdness.xml", NULL, XML_PARSE_DTDVALID | XML_PARSE_NOBLANKS | XML_PARSE_DTDATTR)) == NULL) {
+	if ((doc = xmlCtxtReadDoc(ctx, BAD_CAST xmsistring, "weirdness.xml", NULL, XMI_XML_PARSE_OPTIONS)) == NULL) {
 		xmlFreeParserCtxt(ctx);
 		handle_error(error);
 		return NULL;
@@ -1983,7 +1981,7 @@ xmi_output* xmi_output_read_from_xml_file(const char *xmsofile, GError **error) 
 		return NULL;
 	}
 
-	if ((doc = xmlCtxtReadFile(ctx, xmsofile, NULL, XML_PARSE_DTDVALID | XML_PARSE_NOBLANKS | XML_PARSE_DTDATTR)) == NULL) {
+	if ((doc = xmlCtxtReadFile(ctx, xmsofile, NULL, XMI_XML_PARSE_OPTIONS)) == NULL) {
 		xmlFreeParserCtxt(ctx);
 		handle_error(error);
 		return NULL;
@@ -2257,7 +2255,7 @@ xmi_archive* xmi_archive_read_from_xml_file(const char *xmsafile, GError **error
 		return NULL;
 	}
 
-	if ((doc = xmlCtxtReadFile(ctx, xmsafile, NULL, XML_PARSE_DTDVALID | XML_PARSE_NOBLANKS | XML_PARSE_DTDATTR)) == NULL) {
+	if ((doc = xmlCtxtReadFile(ctx, xmsafile, NULL, XMI_XML_PARSE_OPTIONS)) == NULL) {
 		handle_error(error);
 		xmlFreeParserCtxt(ctx);
 		return NULL;
@@ -2436,7 +2434,6 @@ gboolean xmi_archive_write_to_xml_file(xmi_archive *archive, const char *xmsafil
 		handle_error(error);
 		return FALSE;
 	}
-	xmlThrDefIndentTreeOutput(2);
 	xmlSetDocCompressMode(doc, 9);
 
 	if ((dtd = xmlCreateIntSubset(doc, BAD_CAST  "xmimsim-archive", NULL, BAD_CAST "http://www.xmi.UGent.be/xml/xmimsim-1.0.dtd")) == NULL) {
