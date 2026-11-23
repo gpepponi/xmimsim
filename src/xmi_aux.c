@@ -649,7 +649,7 @@ void xmi_object_unref(gpointer obj, gchar *strloc) {
 	g_object_unref(obj);
 }
 
-#if defined(HAVE_JSONGLIB) || defined(HAVE_GOOGLE_ANALYTICS)
+#ifdef HAVE_JSONGLIB
 SoupSession* xmi_soup_session_new(const gchar *user_agent) {
 	SoupSession *session = soup_session_new_with_options(
 		SOUP_SESSION_USER_AGENT, user_agent,

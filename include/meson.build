@@ -26,8 +26,5 @@ xmimsim_headers = files(
   'xmi_batch.h',
   'xmi_paths.h',
 )
-if ga_enabled
-  xmimsim_headers += files('xmi_google_analytics.h')
-endif
 
 install_headers(xmimsim_headers, xmi_config_h, subdir: 'xmimsim')

@@ -56,7 +56,6 @@ meson setup build --prefix="$HOME/xmimsim"
 | `rng` | auto | `easyRNG` or `fgsl` |
 | `custom-detector-response` | false | example detector response plug-ins |
 | `updater` | disabled | GUI update checker |
-| `google-analytics` | disabled | usage event tracking |
 | `tests` | true | test suite (needs libsoup-2.4) |
 | `relocatable` | true | rpaths relative to the executables |
 

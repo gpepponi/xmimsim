@@ -38,9 +38,6 @@ if os_windows
 else
   libxmimsim_sources += files('xmi_random.c', 'xmi_random_dev.c')
 endif
-if ga_enabled
-  libxmimsim_sources += files('xmi_google_analytics.c')
-endif
 
 libxmimsim_c_args = strict_cflags + [
   '-DG_LOG_DOMAIN="XmiMsim"',
@@ -58,9 +55,7 @@ libxmimsim_deps = [
   gobject_dep, gmodule_dep, xraylib_dep, xraylib_f03_dep, rng_dep, openmp_dep,
   m_dep, dl_dep,
 ]
-if ga_enabled
-  libxmimsim_deps += soup_dep
-elif soup_dep.found()
+if soup_dep.found()
   # xmi_aux.c reports the libsoup version: headers only
   libxmimsim_deps += soup_dep.partial_dependency(compile_args: true)
 endif
@@ -173,9 +168,6 @@ if gir_dep.found() and get_option('default_library') != 'static'
     'xmi_aux.c',
     'xmi_batch.c',
   )
-  if ga_enabled
-    introspection_sources += files('../include/xmi_google_analytics.h', 'xmi_google_analytics.c')
-  endif
   xmimsim_gir = gnome.generate_gir(libxmimsim,
     sources: introspection_sources,
     namespace: 'XmiMsim',
