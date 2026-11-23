@@ -29,16 +29,12 @@
 #include <string.h>
 
 
-#if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
-#include "xmimsim-gui-updater.h"
-#endif
 
 struct prefsWidgets {
 	GtkWidget *window;
 	GtkWidget *options_boxW;
 #if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
 	GtkWidget *check_updatesW; // checkbutton
-	GtkWidget *update_urlsW;   // treeview
 #endif
 	GtkWidget *notificationsW;
 	GtkWidget *default_save_folderW;
@@ -46,18 +42,7 @@ struct prefsWidgets {
 	GtkWidget *layers_tree_view;
 };
 
-enum {
-	URL_COLUMN_PREFS,
-	STATUS_COLUMN_PREFS,
-	N_COLUMNS_PREFS
-};
 
-
-static const gchar * const xmimsim_download_locations[] = {
-		"http://lvserver.ugent.be/xmi-msim",
-		"https://xmi-msim.tomschoonjans.eu",
-		"http://xmi-msim.s3.amazonaws.com",
-		NULL};
 
 static gboolean hdf5_file_filter(const GtkFileFilterInfo *filter_info, gpointer data) {
 	int kind = GPOINTER_TO_INT(data);
@@ -208,78 +193,6 @@ static void delete_escape_ratios_clicked_cb(GtkWidget *button, gpointer data) {
 }
 
 
-#if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
-static void url_delete_button_clicked_cb(GtkWidget *widget, GtkTreeView *tree) {
-	GtkTreeSelection *selection = gtk_tree_view_get_selection(tree);
-	GtkListStore *store = GTK_LIST_STORE(gtk_tree_view_get_model(tree));
-	GtkTreeIter iter;
-
-	gtk_tree_selection_get_selected(selection, NULL, &iter);
-
-	gtk_list_store_remove(store, &iter);
-
-	return;
-}
-
-static void check_download_ready_cb(GtkListStore *store, GAsyncResult *result, gpointer user_data) {
-	GtkTreePath *path = user_data;
-	GtkTreeIter iter;
-	gtk_tree_model_get_iter(GTK_TREE_MODEL(store), &iter, path);
-	gtk_tree_path_free(path);
-	if (xmi_msim_gui_updater_check_download_url_finish(store, result)) {
-		GdkPixbuf *gtk_yes  = gdk_pixbuf_new_from_resource("/com/github/tschoonj/xmimsim/gui/icons/gtk-yes.png", NULL);
-		gtk_list_store_set(store, &iter,
-			STATUS_COLUMN_PREFS, gtk_yes,
-			-1);
-	}
-}
-
-static void url_edited_cb(GtkCellRendererText *cell, gchar *path_string, gchar *new_text, GtkTreeView *tree) {
-	GtkTreeSelection *selection = gtk_tree_view_get_selection(tree);
-	GtkListStore *store = GTK_LIST_STORE(gtk_tree_view_get_model(tree));
-	GtkTreeIter iter;
-
-	gtk_tree_selection_get_selected(selection, NULL, &iter);
-
-	GdkPixbuf *gtk_no = gdk_pixbuf_new_from_resource("/com/github/tschoonj/xmimsim/gui/icons/gtk-no.png", NULL);
-	gtk_list_store_set(store, &iter,
-		URL_COLUMN_PREFS, new_text,
-		STATUS_COLUMN_PREFS, gtk_no,
-		-1);
-
-	xmi_msim_gui_updater_check_download_url_async(store, new_text, (GAsyncReadyCallback) check_download_ready_cb, gtk_tree_model_get_path(GTK_TREE_MODEL(store), &iter));
-}
-
-static void url_add_button_clicked_cb(GtkWidget *widget, gpointer data) {
-	GtkTreeIter iter;
-	GtkWidget *tree = GTK_WIDGET(data);
-	GtkListStore *store_prefsL = GTK_LIST_STORE(gtk_tree_view_get_model(GTK_TREE_VIEW(tree)));
-	GdkPixbuf *gtk_no = gdk_pixbuf_new_from_resource("/com/github/tschoonj/xmimsim/gui/icons/gtk-no.png", NULL);
-
-	gtk_list_store_append(store_prefsL, &iter);
-	gtk_list_store_set(store_prefsL, &iter,
-		URL_COLUMN_PREFS, "http://",
-		STATUS_COLUMN_PREFS, gtk_no,
-		-1);
-
-	GtkTreeViewColumn *column = gtk_tree_view_get_column(GTK_TREE_VIEW(tree), 0);
-	GtkTreePath *path = gtk_tree_model_get_path(GTK_TREE_MODEL(store_prefsL), &iter);
-	gtk_widget_realize(tree);
-	gtk_tree_view_set_cursor(GTK_TREE_VIEW(tree), path, column, TRUE);
-	gtk_widget_grab_focus(tree);
-	gtk_tree_path_free(path);
-
-	return;
-}
-
-static void url_selection_changed_cb (GtkTreeSelection *selection, gpointer data) {
-	GtkWidget *removeButton = GTK_WIDGET(data);
-
-	gtk_widget_set_sensitive(removeButton, gtk_tree_selection_get_selected(selection, NULL, NULL));
-
-	return;
-}
-#endif
 
 
 static void preferences_cancel_button_clicked(GtkWidget *button, gpointer data) {
@@ -308,28 +221,6 @@ static void preferences_apply_button_clicked(GtkWidget *button, gpointer data) {
 	g_value_init(&xpv, G_TYPE_BOOLEAN);
 	g_value_set_boolean(&xpv, gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(pw->check_updatesW)));
 	if (xmimsim_gui_set_prefs(XMIMSIM_GUI_PREFS_CHECK_FOR_UPDATES, &xpv) == 0) {
-		//abort
-		preferences_error_handler(pw->window);
-	}
-	g_value_unset(&xpv);
-
-	gchar **urls = NULL;
-	GtkTreeIter temp_iter;
-	GtkTreeModel *model = gtk_tree_view_get_model(GTK_TREE_VIEW(pw->update_urlsW));
-	gboolean valid = gtk_tree_model_get_iter_first(model, &temp_iter);
-
-	gint nurls = 0;
-	while(valid) {
-		nurls++;
-		urls = (gchar **) g_realloc(urls, sizeof(gchar *)*(nurls+1));
-		gtk_tree_model_get(model, &temp_iter, URL_COLUMN_PREFS, urls+nurls-1, -1);
-		valid = gtk_tree_model_iter_next(model, &temp_iter);
-	}
-	urls[nurls] = NULL;
-
-	g_value_init(&xpv, G_TYPE_STRV);
-	g_value_take_boxed(&xpv, urls);
-	if (xmimsim_gui_set_prefs(XMIMSIM_GUI_PREFS_DOWNLOAD_LOCATIONS, &xpv) == 0) {
 		//abort
 		preferences_error_handler(pw->window);
 	}
@@ -398,7 +289,6 @@ int xmimsim_gui_create_prefs_file(GKeyFile *keyfile, gchar *prefs_file) {
 	g_key_file_set_boolean(keyfile, "Preferences","Advanced Compton", FALSE);
 	g_key_file_set_boolean(keyfile, "Preferences","GPU", TRUE);
 	g_key_file_set_boolean(keyfile, "Preferences","Default seeds", FALSE);
-	g_key_file_set_string_list(keyfile, "Preferences", "Download locations", xmimsim_download_locations, g_strv_length((gchar **) xmimsim_download_locations));
 	g_key_file_set_string(keyfile, "Preferences","Custom detector response", "None");
 	g_key_file_set_string(keyfile, "Preferences","Default save folder", g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS));
 	g_key_file_set_boolean(keyfile, "Preferences","Notifications", TRUE);
@@ -714,21 +604,6 @@ int xmimsim_gui_get_prefs(int kind, GValue *prefs) {
 				g_value_set_boolean(prefs, FALSE);
 			}
 			break;
-		case XMIMSIM_GUI_PREFS_DOWNLOAD_LOCATIONS:
-			g_value_init(prefs, G_TYPE_STRV);
-			g_value_take_boxed(prefs, g_key_file_get_string_list(keyfile, "Preferences", "Download locations", NULL, &error));
-			if (error != NULL) {
-				//error
-				g_warning("Download locations not found in preferences file\n");
-				g_key_file_set_string_list(keyfile, "Preferences", "Download locations", xmimsim_download_locations, g_strv_length((gchar **) xmimsim_download_locations));
-				//save file
-				prefs_file_contents = g_key_file_to_data(keyfile, NULL, NULL);
-				if(!g_file_set_contents(prefs_file, prefs_file_contents, -1, NULL))
-					return 0;
-				g_free(prefs_file_contents);
-				g_value_set_static_boxed(prefs, xmimsim_download_locations);
-			}
-			break;
 		case XMIMSIM_GUI_PREFS_POISSON:
 			g_value_init(prefs, G_TYPE_BOOLEAN);
 			g_value_set_boolean(prefs, g_key_file_get_boolean(keyfile, "Preferences", "Poisson noise", &error));
@@ -906,9 +781,6 @@ int xmimsim_gui_set_prefs(int kind, const GValue *prefs) {
 		case XMIMSIM_GUI_PREFS_PILE_UP:
 			g_key_file_set_boolean(keyfile, "Preferences", "Pile-up", g_value_get_boolean(prefs));
 			break;
-		case XMIMSIM_GUI_PREFS_DOWNLOAD_LOCATIONS:
-			g_key_file_set_string_list(keyfile, "Preferences", "Download locations", g_value_get_boxed(prefs), g_strv_length(g_value_get_boxed(prefs)));
-			break;
 		case XMIMSIM_GUI_PREFS_POISSON:
 			g_key_file_set_boolean(keyfile, "Preferences", "Poisson noise", g_value_get_boolean(prefs));
 			break;
@@ -1046,18 +918,7 @@ static GtkWidget* create_dialog(void) {
 	GtkTreeIter iter;
 	GValue xpv = G_VALUE_INIT;
 
-#if defined(RPM_BUILD)
-	label = gtk_label_new("XMI-MSIM was built with Redhat Package Manager. All updates should be installed with yum.");
-	gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
-	gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
-	gtk_box_pack_start(GTK_BOX(superframe), label, TRUE, FALSE,1);
-
-#elif defined(DEB_BUILD)
-	label = gtk_label_new("XMI-MSIM was built with Debian Package Manager. All updates should be installed with apt-get or aptitude.");
-	gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
-	gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
-	gtk_box_pack_start(GTK_BOX(superframe), label, TRUE, FALSE,1);
-#elif defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
+#if defined(HAVE_LIBSOUP) && defined(HAVE_JSONGLIB)
 
 	pw->check_updatesW = gtk_check_button_new_with_label("Check for updates on startup");
 
@@ -1069,97 +930,12 @@ static GtkWidget* create_dialog(void) {
 	g_value_unset(&xpv);
 	gtk_box_pack_start(GTK_BOX(superframe), pw->check_updatesW, TRUE, FALSE, 3);
 
-	label = gtk_label_new("Download locations for updates");
+	label = gtk_label_new("New releases are announced on https://github.com/tschoonj/xmimsim/releases");
+	gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
 	gtk_box_pack_start(GTK_BOX(superframe), label, FALSE, FALSE, 2);
 
-	GtkWidget *updatesboxW = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-	gtk_box_set_homogeneous(GTK_BOX(updatesboxW), FALSE);
-	GtkListStore *store_prefsL;
-	GtkTreeViewColumn *column;
-	GtkTreeSelection *select;
-	GtkCellRenderer *renderer;
-	store_prefsL = gtk_list_store_new(N_COLUMNS_PREFS, G_TYPE_STRING, GDK_TYPE_PIXBUF);
-	pw->update_urlsW = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store_prefsL));
-
-	renderer = gtk_cell_renderer_text_new();
-	g_signal_connect(renderer, "edited", G_CALLBACK(url_edited_cb), (gpointer) pw->update_urlsW);
-	g_object_set(renderer, "editable", TRUE, NULL);
-	gtk_cell_renderer_set_alignment(renderer, 0., 0.5);
-	column = gtk_tree_view_column_new_with_attributes("Website", renderer,"text",URL_COLUMN_PREFS,NULL);
-	gtk_tree_view_column_set_resizable(column, FALSE);
-	gtk_tree_view_column_set_alignment(column, 0.);
-	gtk_tree_view_append_column(GTK_TREE_VIEW(pw->update_urlsW), column);
-	gtk_tree_view_column_set_expand(column, TRUE);
-
-	renderer = gtk_cell_renderer_pixbuf_new();
-	gtk_cell_renderer_set_alignment(renderer, 0.5, 0.5);
-	column = gtk_tree_view_column_new_with_attributes("Status", renderer,
-		"pixbuf", STATUS_COLUMN_PREFS,
-		NULL);
-	gtk_tree_view_column_set_resizable(column, FALSE);
-	gtk_tree_view_column_set_alignment(column, 0.5);
-	gtk_tree_view_append_column(GTK_TREE_VIEW(pw->update_urlsW), column);
-	gtk_tree_view_column_set_expand(column, FALSE);
-
-
-
-
-	select = gtk_tree_view_get_selection(GTK_TREE_VIEW(pw->update_urlsW));
-	gtk_tree_selection_set_mode(select, GTK_SELECTION_SINGLE);
-
-	scrolled_window = gtk_scrolled_window_new(NULL, NULL);
-	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scrolled_window), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
-	gtk_widget_set_size_request(scrolled_window, -1,150);
-	gtk_container_add(GTK_CONTAINER(scrolled_window), pw->update_urlsW);
-	GtkWidget *frame = gtk_frame_new(NULL);
-	gtk_container_add(GTK_CONTAINER(frame), scrolled_window);
-	gtk_box_pack_start(GTK_BOX(updatesboxW), frame, TRUE, TRUE, 3);
-
-
-	buttonbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-	gtk_box_set_homogeneous(GTK_BOX(buttonbox), FALSE);
-	GtkWidget *addButton;
-	GtkWidget *removeButton;
-
-	addButton = gtk_button_new_from_icon_name("list-add", GTK_ICON_SIZE_BUTTON);
-	removeButton = gtk_button_new_from_icon_name("list-remove", GTK_ICON_SIZE_BUTTON);
-
-	gtk_box_pack_start(GTK_BOX(buttonbox), addButton, FALSE, FALSE, 3);
-	gtk_box_pack_start(GTK_BOX(buttonbox), removeButton, FALSE, FALSE, 3);
-	gtk_widget_set_sensitive(removeButton, FALSE);
-	g_signal_connect(G_OBJECT(removeButton), "clicked", G_CALLBACK(url_delete_button_clicked_cb) , (gpointer) pw->update_urlsW);
-	g_signal_connect(G_OBJECT(addButton), "clicked", G_CALLBACK(url_add_button_clicked_cb) , (gpointer) pw->update_urlsW);
-
-	gtk_box_pack_start(GTK_BOX(updatesboxW),buttonbox, FALSE, FALSE, 3);
-
-
-	//populate tree
-	if (xmimsim_gui_get_prefs(XMIMSIM_GUI_PREFS_DOWNLOAD_LOCATIONS, &xpv) == 0) {
-		//abort
-		preferences_error_handler(NULL);
-	}
-
-	GdkPixbuf *gtk_no = gdk_pixbuf_new_from_resource("/com/github/tschoonj/xmimsim/gui/icons/gtk-no.png", NULL);
-
-	gchar **download_locations = g_value_get_boxed(&xpv);
-
-	for (i= 0 ; i < g_strv_length(download_locations) ; i++) {
-		gtk_list_store_append(store_prefsL,&iter);
-		gtk_list_store_set(store_prefsL, &iter,
-			URL_COLUMN_PREFS, download_locations[i],
-			STATUS_COLUMN_PREFS, gtk_no,
-			-1);
-		xmi_msim_gui_updater_check_download_url_async(store_prefsL, download_locations[i], (GAsyncReadyCallback) check_download_ready_cb, gtk_tree_model_get_path(GTK_TREE_MODEL(store_prefsL), &iter));
-	}
-	g_value_unset(&xpv);
-
-	gtk_box_pack_start(GTK_BOX(superframe), updatesboxW, FALSE, FALSE, 2);
-
-
-	g_signal_connect(G_OBJECT(select), "changed", G_CALLBACK(url_selection_changed_cb), (gpointer) removeButton);
-
 #else
-	label = gtk_label_new("XMI-MSIM was built without support for automatic updates. Consider recompiling after installing libsoup and json-glib.");
+	label = gtk_label_new("XMI-MSIM was built without the update checker (meson option -Dupdater=enabled, needs libsoup-3.0 and json-glib).");
 	gtk_label_set_justify(GTK_LABEL(label), GTK_JUSTIFY_CENTER);
 	gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
 	gtk_box_pack_start(GTK_BOX(superframe), label, TRUE, FALSE,1);

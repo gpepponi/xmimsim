@@ -55,12 +55,8 @@ libxmimsim_deps = [
   gobject_dep, gmodule_dep, xraylib_dep, xraylib_f03_dep, rng_dep, openmp_dep,
   m_dep, dl_dep,
 ]
-if soup_dep.found()
-  # xmi_aux.c reports the libsoup version: headers only
-  libxmimsim_deps += soup_dep.partial_dependency(compile_args: true)
-endif
-foreach d : gui_deps + (updater_enabled ? [json_glib_dep] : [])
-  # xmi_aux.c reports the GTK, gtkmm-plplot and json-glib versions: headers only
+foreach d : gui_deps + (updater_enabled ? [json_glib_dep, soup_dep] : [])
+  # xmi_aux.c reports the GTK, gtkmm-plplot, json-glib and libsoup versions: headers only
   libxmimsim_deps += d.partial_dependency(compile_args: true)
 endforeach
 

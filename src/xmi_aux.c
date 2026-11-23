@@ -145,10 +145,8 @@ void xmi_print_progress(char *string, int progress) {
 #include <hdf5.h>
 #include <libxml/xmlversion.h>
 #include <libxslt/xsltconfig.h>
-#ifdef HAVE_LIBSOUP
-#include <libsoup/soup.h>
-#endif
 #ifdef HAVE_JSONGLIB
+#include <libsoup/soup.h>
 #include <json-glib/json-glib.h>
 #endif
 
@@ -179,11 +177,8 @@ char *xmi_version_string() {
 	g_string_append_printf(string, "gtkmm-plplot %d.%d", GTKMM_PLPLOT_MAJOR_VERSION, GTKMM_PLPLOT_MINOR_VERSION);
 #endif
 
-#ifdef HAVE_LIBSOUP
-	g_string_append_printf(string, ", libsoup %d.%d.%d", SOUP_MAJOR_VERSION, SOUP_MINOR_VERSION, SOUP_MICRO_VERSION);
-#endif
-
 #ifdef HAVE_JSONGLIB
+	g_string_append_printf(string, ", libsoup %d.%d.%d", SOUP_MAJOR_VERSION, SOUP_MINOR_VERSION, SOUP_MICRO_VERSION);
 	g_string_append_printf(string, ", json-glib %d.%d.%d", JSON_MAJOR_VERSION, JSON_MINOR_VERSION, JSON_MICRO_VERSION);
 #endif
 
@@ -645,15 +640,3 @@ void xmi_object_unref(gpointer obj, gchar *strloc) {
 	g_object_unref(obj);
 }
 
-#ifdef HAVE_JSONGLIB
-SoupSession* xmi_soup_session_new(const gchar *user_agent) {
-	SoupSession *session = soup_session_new_with_options(
-		SOUP_SESSION_USER_AGENT, user_agent,
-		SOUP_SESSION_TIMEOUT, 5u,
-		NULL);
-
-	g_object_set(session, "ssl-use-system-ca-file", TRUE, NULL);
-
-	return session;
-}
-#endif
