@@ -154,33 +154,36 @@ char *xmi_version_string() {
 	GString *string = g_string_sized_new(512);
 
 	g_string_append_printf(string, "XMI-MSIM %s\n\n", VERSION);
-	g_string_append(string,"Compiled with ");
-	//xraylib
-	g_string_append_printf(string, "xraylib %d.%d.%d, ", XRAYLIB_MAJOR, XRAYLIB_MINOR, XRAYLIB_MICRO);
-	//glib
-	g_string_append_printf(string, "glib %d.%d.%d, ", GLIB_MAJOR_VERSION, GLIB_MINOR_VERSION, GLIB_MICRO_VERSION);
-	//gtk2
+	GPtrArray *parts = g_ptr_array_new_with_free_func(g_free);
+	g_ptr_array_add(parts, g_strdup_printf("xraylib %d.%d.%d", XRAYLIB_MAJOR, XRAYLIB_MINOR, XRAYLIB_MICRO));
+	g_ptr_array_add(parts, g_strdup_printf("glib %d.%d.%d", GLIB_MAJOR_VERSION, GLIB_MINOR_VERSION, GLIB_MICRO_VERSION));
 #ifdef HAVE_GUI
-	g_string_append_printf(string, "gtk+ %d.%d.%d, ", GTK_MAJOR_VERSION, GTK_MINOR_VERSION, GTK_MICRO_VERSION);
-	g_string_append_printf(string, "gtkmm %d.%d.%d, ", GTKMM_MAJOR_VERSION, GTKMM_MINOR_VERSION, GTKMM_MICRO_VERSION);
+	g_ptr_array_add(parts, g_strdup_printf("gtk+ %d.%d.%d", GTK_MAJOR_VERSION, GTK_MINOR_VERSION, GTK_MICRO_VERSION));
+	g_ptr_array_add(parts, g_strdup_printf("gtkmm %d.%d.%d", GTKMM_MAJOR_VERSION, GTKMM_MINOR_VERSION, GTKMM_MICRO_VERSION));
 #endif
-	//hdf5
-	g_string_append_printf(string, "HDF5 %d.%d.%d, ", H5_VERS_MAJOR, H5_VERS_MINOR, H5_VERS_RELEASE);
-	//libxml2
-	g_string_append_printf(string, "libxml2 %s,\n", LIBXML_DOTTED_VERSION);
-	//libxslt
-	g_string_append_printf(string, "libxslt %s, ", LIBXSLT_DOTTED_VERSION);
+	g_ptr_array_add(parts, g_strdup_printf("HDF5 %d.%d.%d", H5_VERS_MAJOR, H5_VERS_MINOR, H5_VERS_RELEASE));
+	g_ptr_array_add(parts, g_strdup_printf("libxml2 %s", LIBXML_DOTTED_VERSION));
+	g_ptr_array_add(parts, g_strdup_printf("libxslt %s", LIBXSLT_DOTTED_VERSION));
 #ifdef EASYRNG_VERSION
-	g_string_append_printf(string, "easyRNG %s, ", G_STRINGIFY(EASYRNG_VERSION));
+	g_ptr_array_add(parts, g_strdup_printf("easyRNG %s", G_STRINGIFY(EASYRNG_VERSION)));
 #endif
 #ifdef HAVE_GUI
-	g_string_append_printf(string, "gtkmm-plplot %d.%d", GTKMM_PLPLOT_MAJOR_VERSION, GTKMM_PLPLOT_MINOR_VERSION);
+	g_ptr_array_add(parts, g_strdup_printf("gtkmm-plplot %d.%d", GTKMM_PLPLOT_MAJOR_VERSION, GTKMM_PLPLOT_MINOR_VERSION));
+#endif
+#ifdef HAVE_JSONGLIB
+	g_ptr_array_add(parts, g_strdup_printf("libsoup %d.%d.%d", SOUP_MAJOR_VERSION, SOUP_MINOR_VERSION, SOUP_MICRO_VERSION));
+	g_ptr_array_add(parts, g_strdup_printf("json-glib %d.%d.%d", JSON_MAJOR_VERSION, JSON_MINOR_VERSION, JSON_MICRO_VERSION));
 #endif
 
-#ifdef HAVE_JSONGLIB
-	g_string_append_printf(string, ", libsoup %d.%d.%d", SOUP_MAJOR_VERSION, SOUP_MINOR_VERSION, SOUP_MICRO_VERSION);
-	g_string_append_printf(string, ", json-glib %d.%d.%d", JSON_MAJOR_VERSION, JSON_MINOR_VERSION, JSON_MICRO_VERSION);
-#endif
+	// "Compiled with" followed by the list, four libraries per line
+	g_string_append(string, "Compiled with ");
+	guint i;
+	for (i = 0 ; i < parts->len ; i++) {
+		g_string_append(string, g_ptr_array_index(parts, i));
+		if (i + 1 < parts->len)
+			g_string_append(string, (i % 4 == 3) ? ",\n" : ", ");
+	}
+	g_ptr_array_free(parts, TRUE);
 
 	g_string_append(string, "\n\n");
 	g_string_append(string,
