@@ -497,6 +497,15 @@ static void play_button_clicked_cb(GtkWidget *button, XmiMsimGuiControlsScrolled
 
 	g_free(self->output_file);
 	self->output_file = g_strdup(xmi_msim_gui_undo_manager_get_output_filename(self->manager));
+	if (self->output_file != NULL && !g_path_is_absolute(self->output_file)) {
+		// xmimsim runs in the folder of the input file, so a relative
+		// output file name is relative to that folder
+		gchar *input_dir = g_path_get_dirname(self->input_file);
+		gchar *absolute = g_build_filename(input_dir, self->output_file, NULL);
+		g_free(input_dir);
+		g_free(self->output_file);
+		self->output_file = absolute;
+	}
 	// if saved -> start job	
 
 
