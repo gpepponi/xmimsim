@@ -19,11 +19,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmimsim-gui-xmso-results-application-window.h"
 #include "xmimsim-gui-xmso-results-scrolled-window.h"
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #include "xmimsim-gui-osx.h"
 #endif
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #define XMIMSIM_TITLE_PREFIX ""
 #else
   #define XMIMSIM_TITLE_PREFIX "XMI-MSIM: "
@@ -77,7 +77,7 @@ static void viewer_cb(XmiMsimGuiXmsoResultsApplicationWindow *viewer, gpointer d
 	g_free(basename);
 	gtk_window_set_title(GTK_WINDOW(viewer), xmimsim_title_xmsa);
 	g_free(xmimsim_title_xmsa);
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	xmi_msim_gui_osx_window_set_file(GTK_WIDGET(viewer), filename);
 #endif
 }

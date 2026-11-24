@@ -43,7 +43,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
   #include "xmi_resources_mac.h"
 #endif
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #include "xmimsim-gui-osx.h"
 #endif
 
@@ -58,7 +58,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "xmimsim-gui-prefs.h"
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #define XMIMSIM_TITLE_PREFIX ""
 #else
   #define XMIMSIM_TITLE_PREFIX "XMI-MSIM: "
@@ -67,7 +67,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 struct _XmiMsimGuiApplication {
 	GtkApplication parent_instance;
 	PeasEngine *engine;
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	XmiMsimGuiOSXApplicationDelegate *delegate;
 #endif
 };
@@ -81,7 +81,7 @@ G_DEFINE_TYPE(XmiMsimGuiApplication, xmi_msim_gui_application, GTK_TYPE_APPLICAT
 static void xmi_msim_gui_application_finalize(GObject *gobject) {
 	XmiMsimGuiApplication *self = XMI_MSIM_GUI_APPLICATION(gobject);
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	xmi_msim_gui_osx_app_delegate_free(self->delegate);
 #endif
 
@@ -412,7 +412,7 @@ static void app_startup(GApplication *app) {
 	// init hdf5 constants and error messages
 	xmi_init_hdf5();
 
-#ifdef __APPLE__ 
+#ifdef XMI_MSIM_GUI_QUARTZ
 	xmi_msim_gui_osx_app_disable_tabbing();
 #endif
 
@@ -447,7 +447,7 @@ static void app_startup(GApplication *app) {
 	add_accelerator(GTK_APPLICATION(app), "win.copy", "<Primary>C");
 	add_accelerator(GTK_APPLICATION(app), "win.paste", "<Primary>V");
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	GtkBuilder *builder = gtk_builder_new_from_resource("/com/github/tschoonj/xmimsim/gui/gtk/menus-appmenu.ui");
 	GMenuModel *app_menu = G_MENU_MODEL(gtk_builder_get_object(builder, "app-menu"));
 	gtk_application_set_app_menu(GTK_APPLICATION(app), app_menu);
@@ -467,7 +467,7 @@ static void app_startup(GApplication *app) {
 		g_warning("Could not load XML catalog: %s\n", error->message);
 		g_clear_error(&error);
 	}
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	self->delegate = xmi_msim_gui_osx_app_delegate_new();
 #endif
 }

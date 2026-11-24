@@ -27,7 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <gtkmm-plplot/canvas.h>
 #include "xmi_gobject.h"
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #include "xmimsim-gui-osx.h"
 #endif
 
@@ -963,7 +963,7 @@ static GActionEntry win_entries[] = {
 	{"minimize", minimize_activated, NULL, NULL, NULL},
 };
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #define XMIMSIM_TITLE_PREFIX ""
 #else
   #define XMIMSIM_TITLE_PREFIX "XMI-MSIM: "
@@ -977,7 +977,7 @@ static void viewer_cb(XmiMsimGuiXmsaViewerWindow *viewer, gpointer data) {
 	g_free(basename);
 	gtk_window_set_title(GTK_WINDOW(viewer), xmimsim_title_xmsa);
 	g_free(xmimsim_title_xmsa);
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 	xmi_msim_gui_osx_window_set_file(GTK_WIDGET(viewer), viewer->filename);
 #endif
 }
