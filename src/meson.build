@@ -60,16 +60,9 @@ libxmimsim_deps = [
 if mac_integration
   libxmimsim_deps += dependency('appleframeworks', modules: ['Foundation'])
 endif
-foreach d : gui_deps + (updater_enabled ? [json_glib_dep] : [])
-  # xmi_aux.c reports the GTK, gtkmm-plplot and json-glib versions: headers only
-  libxmimsim_deps += d.partial_dependency(compile_args: true)
-endforeach
 if updater_enabled
   # xmi_soup_session_new(), used by the updater
   libxmimsim_deps += soup_dep
-elif soup_dep.found()
-  # xmi_aux.c reports the libsoup version: headers only
-  libxmimsim_deps += soup_dep.partial_dependency(compile_args: true)
 endif
 
 libxmimsim = shared_library('xmimsim',
