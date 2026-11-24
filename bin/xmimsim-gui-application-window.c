@@ -31,11 +31,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "xmi_aux.h"
 
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #include "xmimsim-gui-osx.h"
 #endif
 
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
   #define XMIMSIM_TITLE_PREFIX ""
 #else
   #define XMIMSIM_TITLE_PREFIX "XMI-MSIM: "
@@ -125,7 +125,7 @@ static void save_as_activated(GSimpleAction *action, GVariant *parameter, gpoint
 			g_free(basename);
 			gtk_window_set_title(GTK_WINDOW(user_data), xmimsim_title_xmsi);
 			g_free(xmimsim_title_xmsi);
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 			xmi_msim_gui_osx_window_set_file(user_data, filename);
 #endif
 			g_free(filename);
@@ -581,7 +581,7 @@ static gboolean window_delete_event(XmiMsimGuiApplicationWindow *window, GdkEven
 static void notebook_page_changed_cb(GtkNotebook *notebook, gpointer pageptr, guint page, XmiMsimGuiApplicationWindow *window) {
 	if (page == 2) { // results page
 		const gchar *filename = xmi_msim_gui_xmso_results_scrolled_window_get_filename(XMI_MSIM_GUI_XMSO_RESULTS_SCROLLED_WINDOW(window->results_page));
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 		xmi_msim_gui_osx_window_set_file(GTK_WIDGET(window), filename);
 #endif
 		if (filename == NULL) {
@@ -596,7 +596,7 @@ static void notebook_page_changed_cb(GtkNotebook *notebook, gpointer pageptr, gu
 	}
 	else {
 		const gchar *filename = xmi_msim_gui_undo_manager_get_filename(XMI_MSIM_GUI_XMSI_CONFIG_SCROLLED_WINDOW(window->input_page)->undo_manager);
-#ifdef __APPLE__
+#ifdef XMI_MSIM_GUI_QUARTZ
 		xmi_msim_gui_osx_window_set_file(GTK_WIDGET(window), filename);
 #endif
 		if (filename == NULL) {

@@ -135,10 +135,19 @@ if gui_enabled
     gui_sources += files('xmimsim-gui-updater.c')
     gui_lib_deps += [json_glib_dep, soup_dep]
   endif
+  gui_quartz_args = []
   if os_darwin
-    # Cocoa glue: menus, dock and file associations
-    gui_sources += files('xmimsim-gui-osx.m')
-    gui_lib_deps += dependency('appleframeworks', modules: ['Cocoa'])
+    # opening links (xmimsim-gui-utils.c)
+    gui_lib_deps += dependency('appleframeworks', modules: ['CoreFoundation', 'ApplicationServices'])
+    # Cocoa glue (native menu bar, Dock, file associations): only with GTK's
+    # Quartz backend, not with an X11 build of GTK
+    if dependency('gtk+-quartz-3.0', required: false).found()
+      gui_sources += files('xmimsim-gui-osx.m')
+      gui_lib_deps += dependency('appleframeworks', modules: ['Cocoa'])
+      gui_quartz_args = ['-DXMI_MSIM_GUI_QUARTZ']
+    else
+      message('GTK 3 has no Quartz backend: building the GUI without the native macOS integration')
+    endif
   endif
 
   gui_resources = gnome.compile_resources('xmimsim-gui-resources', 'xmimsim-gui.gresource.xml',
@@ -147,13 +156,13 @@ if gui_enabled
     source_dir: meson.current_source_dir(),
   )
 
-  gui_c_args = bin_c_args + ['-DG_LOG_DOMAIN="XmiMsimGui"']
+  gui_c_args = bin_c_args + ['-DG_LOG_DOMAIN="XmiMsimGui"'] + gui_quartz_args
   libxmimsim_gui = shared_library('xmimsim-gui',
     gui_sources, gui_resources,
     include_directories: src_and_bin_inc,
     c_args: gui_c_args,
-    cpp_args: ['-DG_LOG_DOMAIN="XmiMsimGui"'],
-    objc_args: ['-DG_LOG_DOMAIN="XmiMsimGui"'],
+    cpp_args: ['-DG_LOG_DOMAIN="XmiMsimGui"'] + gui_quartz_args,
+    objc_args: ['-DG_LOG_DOMAIN="XmiMsimGui"'] + gui_quartz_args,
     dependencies: gui_lib_deps,
     version: lib_version,
     soversion: lib_soversion,
