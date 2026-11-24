@@ -126,6 +126,12 @@ if not get_option('gui').disabled()
   endif
 endif
 have += {'GUI': gui_enabled}
+if gui_enabled
+  # reported by xmimsim --version (xmi_aux.c), without libxmimsim depending on them
+  cdata.set_quoted('GTK_VERSION_STRING', gtk_dep.version())
+  cdata.set_quoted('GTKMM_VERSION_STRING', dependency('gtkmm-3.0').version())
+  cdata.set_quoted('GTKMM_PLPLOT_VERSION_STRING', gtkmm_plplot_dep.version())
+endif
 
 updater_enabled = false
 json_glib_dep = dependency('', required: false)
@@ -138,6 +144,10 @@ if gui_enabled and not get_option('updater').disabled()
   endif
 endif
 have += {'JSONGLIB': updater_enabled}
+if updater_enabled
+  cdata.set_quoted('LIBSOUP_VERSION_STRING', soup_dep.version())
+  cdata.set_quoted('JSON_GLIB_VERSION_STRING', json_glib_dep.version())
+endif
 
 
 mpi_dep = dependency('mpi', language: 'c', required: get_option('mpi'))

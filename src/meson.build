@@ -55,10 +55,6 @@ libxmimsim_deps = [
   gobject_dep, gmodule_dep, xraylib_dep, xraylib_f03_dep, rng_dep, openmp_dep,
   m_dep, dl_dep,
 ]
-foreach d : gui_deps + (updater_enabled ? [json_glib_dep, soup_dep] : [])
-  # xmi_aux.c reports the GTK, gtkmm-plplot, json-glib and libsoup versions: headers only
-  libxmimsim_deps += d.partial_dependency(compile_args: true)
-endforeach
 
 libxmimsim = shared_library('xmimsim',
   libxmimsim_sources, xmi_resources,

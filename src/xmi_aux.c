@@ -137,18 +137,9 @@ void xmi_print_progress(char *string, int progress) {
 }
 
 #include <xraylib.h>
-#ifdef HAVE_GUI
-#include <gtk/gtk.h>
-#include <gtkmm-plplotconfig.h>
-#include <gtkmmconfig.h>
-#endif
 #include <hdf5.h>
 #include <libxml/xmlversion.h>
 #include <libxslt/xsltconfig.h>
-#ifdef HAVE_JSONGLIB
-#include <libsoup/soup.h>
-#include <json-glib/json-glib.h>
-#endif
 
 char *xmi_version_string() {
 	GString *string = g_string_sized_new(512);
@@ -157,9 +148,13 @@ char *xmi_version_string() {
 	GPtrArray *parts = g_ptr_array_new_with_free_func(g_free);
 	g_ptr_array_add(parts, g_strdup_printf("xraylib %d.%d.%d", XRAYLIB_MAJOR, XRAYLIB_MINOR, XRAYLIB_MICRO));
 	g_ptr_array_add(parts, g_strdup_printf("glib %d.%d.%d", GLIB_MAJOR_VERSION, GLIB_MINOR_VERSION, GLIB_MICRO_VERSION));
-#ifdef HAVE_GUI
-	g_ptr_array_add(parts, g_strdup_printf("gtk+ %d.%d.%d", GTK_MAJOR_VERSION, GTK_MINOR_VERSION, GTK_MICRO_VERSION));
-	g_ptr_array_add(parts, g_strdup_printf("gtkmm %d.%d.%d", GTKMM_MAJOR_VERSION, GTKMM_MINOR_VERSION, GTKMM_MICRO_VERSION));
+	/* versions of the GUI libraries are recorded by the build system, so
+	 * that libxmimsim needs neither their headers nor the libraries */
+#ifdef GTK_VERSION_STRING
+	g_ptr_array_add(parts, g_strdup("gtk+ " GTK_VERSION_STRING));
+#endif
+#ifdef GTKMM_VERSION_STRING
+	g_ptr_array_add(parts, g_strdup("gtkmm " GTKMM_VERSION_STRING));
 #endif
 	g_ptr_array_add(parts, g_strdup_printf("HDF5 %d.%d.%d", H5_VERS_MAJOR, H5_VERS_MINOR, H5_VERS_RELEASE));
 	g_ptr_array_add(parts, g_strdup_printf("libxml2 %s", LIBXML_DOTTED_VERSION));
@@ -167,12 +162,14 @@ char *xmi_version_string() {
 #ifdef EASYRNG_VERSION
 	g_ptr_array_add(parts, g_strdup_printf("easyRNG %s", G_STRINGIFY(EASYRNG_VERSION)));
 #endif
-#ifdef HAVE_GUI
-	g_ptr_array_add(parts, g_strdup_printf("gtkmm-plplot %d.%d", GTKMM_PLPLOT_MAJOR_VERSION, GTKMM_PLPLOT_MINOR_VERSION));
+#ifdef GTKMM_PLPLOT_VERSION_STRING
+	g_ptr_array_add(parts, g_strdup("gtkmm-plplot " GTKMM_PLPLOT_VERSION_STRING));
 #endif
-#ifdef HAVE_JSONGLIB
-	g_ptr_array_add(parts, g_strdup_printf("libsoup %d.%d.%d", SOUP_MAJOR_VERSION, SOUP_MINOR_VERSION, SOUP_MICRO_VERSION));
-	g_ptr_array_add(parts, g_strdup_printf("json-glib %d.%d.%d", JSON_MAJOR_VERSION, JSON_MINOR_VERSION, JSON_MICRO_VERSION));
+#ifdef LIBSOUP_VERSION_STRING
+	g_ptr_array_add(parts, g_strdup("libsoup " LIBSOUP_VERSION_STRING));
+#endif
+#ifdef JSON_GLIB_VERSION_STRING
+	g_ptr_array_add(parts, g_strdup("json-glib " JSON_GLIB_VERSION_STRING));
 #endif
 
 	// "Compiled with" followed by the list, four libraries per line
