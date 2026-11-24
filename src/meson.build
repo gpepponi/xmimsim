@@ -90,7 +90,9 @@ module_suffix = os_windows ? 'dll' : 'so'
 
 if opencl_dep.found()
   xmimsim_cl = shared_module('xmimsim-cl',
-    'xmi_solid_angle_cl.c',
+    # xmi_resources[1] is the generated header: listing it makes ninja
+    # generate it before compiling the plug-in
+    'xmi_solid_angle_cl.c', xmi_resources[1],
     name_prefix: '',
     name_suffix: module_suffix,
     include_directories: [top_inc, inc],
@@ -105,7 +107,7 @@ endif
 
 if metal_dep.found()
   xmimsim_metal = shared_module('xmimsim-metal',
-    'xmi_solid_angle_metal.m',
+    'xmi_solid_angle_metal.m', xmi_resources[1],
     name_prefix: '',
     name_suffix: module_suffix,
     include_directories: [top_inc, inc],
