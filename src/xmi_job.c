@@ -1061,11 +1061,17 @@ gboolean xmi_msim_job_start(XmiMsimJob *job, GError **error) {
 	// read xmsi_file to determine the output-file!
 	xmi_input *input = NULL;
 	if ((input = xmi_input_read_from_xml_file(job->xmsi_file, error)) == NULL) {
+		g_free(wd);
 		G_UNLOCK(current_job);
 		return FALSE;
 	}
 
-	job->xmso_file = g_strdup(input->general->outputfile);
+	// xmimsim runs in the folder of the input file (wd): a relative output
+	// file name is relative to that folder
+	if (input->general->outputfile != NULL && !g_path_is_absolute(input->general->outputfile))
+		job->xmso_file = g_build_filename(wd, input->general->outputfile, NULL);
+	else
+		job->xmso_file = g_strdup(input->general->outputfile);
 	xmi_input_free(input);
 
 	gint out_fh;
