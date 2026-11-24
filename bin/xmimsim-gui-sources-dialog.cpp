@@ -29,12 +29,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <libpeas.h>
 
 
-class Plot2DSources : public Gtk::PLplot::Plot2D {
+#include "xmimsim-gui-plot2d.h"
+
+class Plot2DSources : public XmiMsimGuiPlot2D {
 	public:
 	Plot2DSources(
 		const Glib::ustring &axis_title_x,
 		const Glib::ustring &axis_title_y) :
-		Gtk::PLplot::Plot2D(axis_title_x, axis_title_y) {}
+		XmiMsimGuiPlot2D(axis_title_x, axis_title_y) {}
 	virtual void on_double_press(double x, double y) override {
 		// do nothing -> we will connect a signal handler
 	}
