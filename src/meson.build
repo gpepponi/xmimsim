@@ -121,7 +121,7 @@ if metal_dep.found()
   metal_air = custom_target('xmi_kernels.air',
     input: 'xmi_kernels.metal',
     output: 'xmi_kernels.air',
-    command: [xcrun, '--sdk', 'macosx', 'metal',
+    command: [xcrun, '--sdk', 'macosx', 'metal', '-DRANGE_DIVIDER=8',
               '-I' + meson.current_source_dir(), '-c', '@INPUT@', '-o', '@OUTPUT@'],
   )
   custom_target('xmi_kernels.metallib',
