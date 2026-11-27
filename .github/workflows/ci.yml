@@ -33,7 +33,7 @@ jobs:
     env:
       DEPS: ${{ github.workspace }}/../deps
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install packages
         run: |
@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload test log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: testlog-linux-gui-${{ matrix.gui }}
           path: build/meson-logs/
@@ -92,7 +92,7 @@ jobs:
     env:
       DEPS: ${{ github.workspace }}/../deps
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install packages
         run: |
@@ -136,7 +136,7 @@ jobs:
 
       - name: Upload test log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: testlog-macos-gui-${{ matrix.gui }}
           path: build/meson-logs/
