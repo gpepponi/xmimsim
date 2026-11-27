@@ -18,6 +18,22 @@ Optional: gtkmm-plplot-2.0 and libpeas-2 (GUI), gobject-introspection
 (Python bindings), OpenCL, Metal (macOS), MPI, json-glib and libsoup-3.0 (update
 checker; libsoup also lets the test suite download its data).
 
+## Quick start with pixi (Linux and macOS, no GUI yet)
+
+[pixi](https://pixi.sh) installs the compilers and all dependencies from
+conda-forge into `.pixi/`, without touching the system or Homebrew:
+
+```sh
+pixi run test        # builds easyRNG once, then configures, builds and tests
+pixi run install     # installs into the pixi environment
+pixi run database    # generates xmimsimdata.h5 (slow: 10-30 minutes)
+pixi run xmimsim examples/srm1155.xmsi
+pixi shell           # a shell with xmimsim, xmso2csv, ... on PATH
+```
+
+The GUI is not available this way yet, because libpeas 2 and gtkmm-plplot are
+not on conda-forge.
+
 ## Build, test, install
 
 ```sh

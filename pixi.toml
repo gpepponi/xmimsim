@@ -1,0 +1,87 @@
+# Development environment for XMI-MSIM with dependencies from conda-forge.
+#
+#   pixi run test       # configure, build and run the test suite
+#   pixi run install    # install into the pixi environment
+#   pixi run database   # generate share/xmimsim/xmimsimdata.h5 (slow: 10-30 min)
+#   pixi run xmimsim examples/srm1155.xmsi
+#
+# The GUI is not built yet: libpeas 2 and gtkmm-plplot are not on
+# conda-forge.
+
+[workspace]
+name = "xmimsim"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "osx-64"]
+
+[dependencies]
+c-compiler = "*"
+cxx-compiler = "*"
+fortran-compiler = "*"
+meson = ">=1.1"
+ninja = "*"
+pkg-config = "*"
+python = "*"
+libxraylib = ">=4.0"
+hdf5 = "*"
+libxml2-devel = "*"
+libxslt = "*"
+glib = ">=2.40"
+zlib = "*"
+libsoup = ">=3.0"          # the test suite downloads its input files
+gobject-introspection = "*"
+pygobject = "*"
+
+[target.linux-64.dependencies]
+ocl-icd = "*"
+
+[target.linux-64.activation.env]
+OCL_ICD_VENDORS = "/etc/OpenCL/vendors"   # use the OpenCL drivers installed on the system
+
+[target.osx.dependencies]
+llvm-openmp = "*"
+
+[activation.env]
+BUILD_DIR = "build-pixi"
+
+[tasks.easyrng]
+description = "Build easyRNG 1.2 into the environment (not on conda-forge yet)"
+cmd = """bash -euo pipefail -c '
+test -f "$CONDA_PREFIX/lib/pkgconfig/easyRNG.pc" && exit 0
+work=$(mktemp -d)
+curl -fsSL https://github.com/tschoonj/easyRNG/releases/download/easyRNG-1.2/easyRNG-1.2.tar.gz | tar xz -C "$work"
+meson setup "$work/build" "$work/easyRNG-1.2" --prefix="$CONDA_PREFIX" --libdir=lib --buildtype=release
+meson install -C "$work/build" --quiet
+rm -rf "$work"'"""
+
+[tasks.configure]
+description = "Configure the Meson build directory"
+cmd = "meson setup $BUILD_DIR --prefix=$CONDA_PREFIX --libdir=lib --buildtype=debugoptimized -Dgui=disabled"
+depends-on = ["easyrng"]
+outputs = ["build-pixi/build.ninja"]
+
+[tasks.build]
+cmd = "meson compile -C $BUILD_DIR"
+depends-on = ["configure"]
+
+[tasks.test]
+cmd = "meson test -C $BUILD_DIR --print-errorlogs"
+env = { CI = "1" }
+depends-on = ["build"]
+
+[tasks.install]
+cmd = "meson install -C $BUILD_DIR"
+depends-on = ["build"]
+
+[tasks.database]
+description = "Generate the interaction database used by xmimsim"
+cmd = """bash -euo pipefail -c '
+db="$CONDA_PREFIX/share/xmimsim/xmimsimdata.h5"
+test -f "$db" && { echo "$db already exists"; exit 0; }
+mkdir -p "$(dirname "$db")"
+xmimsim-db "$db"'"""
+depends-on = ["install"]
+
+[tasks.xmimsim]
+description = "Run the installed xmimsim"
+cmd = "xmimsim"
+depends-on = ["install"]
