@@ -42,7 +42,8 @@ int test_init (void) {
 	xmlInitParser();
 
 	// load our xml catalog
-	assert(xmi_xmlLoadCatalog(NULL));
+	if (!xmi_xmlLoadCatalog(NULL))
+		return 0;
 
 	return 1;
 }
