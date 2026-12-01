@@ -111,6 +111,9 @@ void xmi_escape_ratios_calculation(xmi_input *inputPtr, xmi_escape_ratios **esca
 	esc_ratio_inputPtr->geometry->n_sample_orientation[0]=0.0;
 	esc_ratio_inputPtr->geometry->n_sample_orientation[1]=0.0;
 	esc_ratio_inputPtr->geometry->n_sample_orientation[2]=1.0;
+	/* the escape ratios are computed for a pencil beam at normal incidence on
+	   the crystal: never in grazing incidence mode */
+	esc_ratio_inputPtr->geometry->grazing_incidence = 0;
 
 	esc_ratio_inputPtr->general->n_interactions_trajectory = 1;
 	esc_ratio_inputPtr->general->n_photons_line = 100000;

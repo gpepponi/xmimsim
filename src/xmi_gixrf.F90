@@ -65,6 +65,7 @@ IMPLICIT NONE
 
 PRIVATE
 
+PUBLIC :: xmi_gixrf_exit_setup, xmi_gixrf_exit_factor
 PUBLIC :: xmi_gixrf_init, xmi_gixrf_first_interaction, xmi_gixrf_field,&
           xmi_gixrf_stack, xmi_gixrf_cumulative, xmi_gixrf_sample_depth,&
           xmi_gixrf_eval_intensity,&
@@ -113,7 +114,96 @@ TYPE, PUBLIC :: xmi_gixrf_solution
         REAL (C_DOUBLE), ALLOCATABLE, DIMENSION(:) :: delta, beta
 ENDTYPE
 
+!
+! Grazing exit: geometry of one forced detection (point -> detector point)
+!
+TYPE, PUBLIC :: xmi_gixrf_exit
+        LOGICAL :: active = .FALSE.
+        REAL (C_DOUBLE) :: sinphi   ! sine of the exit angle w.r.t. the surface
+        INTEGER :: layer            ! sample layer index (1 = reference layer)
+        REAL (C_DOUBLE) :: u        ! depth below the top of that layer (cm)
+ENDTYPE
+
+!above this exit angle the reciprocal field factor equals the straight-line
+!attenuation to better than 1e-4 for any realistic sample
+REAL (C_DOUBLE), PARAMETER, PUBLIC :: GIXRF_EXIT_SIN_MAX = 0.2_C_DOUBLE
+
 CONTAINS
+
+!
+! Grazing exit (GEXRF) by reciprocity: the intensity emitted by a point
+! source at depth z into vacuum at exit angle theta, at energy E, is
+! |E(z)|^2 of a unit plane wave of energy E incident on the sample at
+! glancing angle theta (Becker, Golovchenko & Patel, PRL 50 (1983) 153;
+! de Boer, PRB 44 (1991) 498). It replaces the straight-line attenuation
+! exp(-sum mu rho d) through the sample layers; the ambient layers above
+! the sample are still crossed along a straight line.
+!
+SUBROUTINE xmi_gixrf_exit_setup(inputF, coords, current_layer, dirv, ex)
+        IMPLICIT NONE
+        TYPE (xmi_input), INTENT(IN) :: inputF
+        REAL (C_DOUBLE), DIMENSION(3), INTENT(IN) :: coords, dirv
+        INTEGER (C_INT), INTENT(IN) :: current_layer
+        TYPE (xmi_gixrf_exit), INTENT(OUT) :: ex
+        REAL (C_DOUBLE), DIMENSION(3) :: nv
+        REAL (C_DOUBLE) :: depth, top
+        INTEGER :: ref, j
+
+        ex%active = .FALSE.
+        IF (inputF%geometry%grazing_incidence == 0_C_INT) RETURN
+        ref = inputF%composition%reference_layer
+        IF (current_layer < ref) RETURN
+        nv = inputF%geometry%n_sample_orientation
+        ex%sinphi = -DOT_PRODUCT(dirv, nv)/SQRT(DOT_PRODUCT(dirv, dirv))
+        IF (ex%sinphi <= 1.0E-9_C_DOUBLE .OR. ex%sinphi >= GIXRF_EXIT_SIN_MAX) RETURN
+        depth = DOT_PRODUCT(coords - [0.0_C_DOUBLE, 0.0_C_DOUBLE, &
+        inputF%composition%layers(ref)%Z_coord_begin], nv)
+        top = 0.0_C_DOUBLE
+        DO j=ref,current_layer-1
+                top = top + inputF%composition%layers(j)%thickness
+        ENDDO
+        ex%layer = current_layer - ref + 1
+        ex%u = MIN(MAX(depth - top, 0.0_C_DOUBLE), &
+        inputF%composition%layers(current_layer)%thickness)
+        ex%active = .TRUE.
+ENDSUBROUTINE xmi_gixrf_exit_setup
+
+!
+! Escape probability towards the detector at energy E.
+!   mus(:): mass attenuation coefficients of all layers at E
+!   distances(:), step_do_max, step_do_dir: straight-line path lengths per
+!   layer as computed by the variance reduction
+!
+FUNCTION xmi_gixrf_exit_factor(inputF, ex, E, mus, current_layer, distances,&
+        step_do_max, step_do_dir) RESULT(P)
+        IMPLICIT NONE
+        TYPE (xmi_input), INTENT(IN) :: inputF
+        TYPE (xmi_gixrf_exit), INTENT(IN) :: ex
+        REAL (C_DOUBLE), INTENT(IN) :: E
+        REAL (C_DOUBLE), DIMENSION(:), INTENT(IN) :: mus, distances
+        INTEGER (C_INT), INTENT(IN) :: current_layer, step_do_max, step_do_dir
+        REAL (C_DOUBLE) :: P, tau
+        TYPE (xmi_gixrf_solution) :: sol
+        INTEGER :: j, ref
+
+        tau = 0.0_C_DOUBLE
+        IF (.NOT. ex%active) THEN
+                DO j=current_layer,step_do_max,step_do_dir
+                        tau = tau + mus(j)*inputF%composition%layers(j)%density*distances(j)
+                ENDDO
+                P = EXP(-tau)
+                RETURN
+        ENDIF
+        ref = inputF%composition%reference_layer
+        !straight line through the ambient medium only
+        !(exit towards the surface: only the ambient layers 1..ref-1 that the
+        !straight path actually crosses have non-zero distances)
+        DO j=1,ref-1
+                tau = tau + mus(j)*inputF%composition%layers(j)%density*distances(j)
+        ENDDO
+        CALL xmi_gixrf_field(inputF%composition, E, ex%sinphi, mus, sol)
+        P = EXP(-tau)*xmi_gixrf_eval_intensity(sol, ex%layer, ex%u)
+ENDFUNCTION xmi_gixrf_exit_factor
 
 !
 ! Initialisation: must be called once, before any (OpenMP parallel) use.
