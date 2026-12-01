@@ -19,6 +19,7 @@ MODULE xmimsim_varred
 
 USE :: xmimsim_aux
 USE :: xmimsim_solid_angle
+USE :: xmimsim_gixrf
 
 !increase this value to obtain a better simulation of the compton peaks, but
 !this comes at a significant computational cost
@@ -60,6 +61,8 @@ SUBROUTINE xmi_variance_reduction(photon, inputF, hdf5F, rng)
         REAL (C_DOUBLE) :: PK, PL1, PL2, PL3, PM1, PM2, PM3, PM4, PM5
         INTEGER (C_INT) :: channel
         REAL (C_DOUBLE) :: temp_weight
+        TYPE (xmi_gixrf_exit) :: ex
+        REAL (C_DOUBLE), DIMENSION(inputF%composition%n_layers) :: mus_line
 
 #if DEBUG == 1
         LOGICAL, DIMENSION(3) :: flag_value
@@ -297,13 +300,14 @@ SUBROUTINE xmi_variance_reduction(photon, inputF, hdf5F, rng)
 !        photon%n_interactions)
 #define layer inputF%composition%layers(photon%current_layer)
 #define n_ia photon%n_interactions
+        !grazing exit: reciprocal field factor instead of straight-line
+        !attenuation through the sample (only active in grazing incidence mode
+        !and for exit angles below GIXRF_EXIT_SIN_MAX)
+        CALL xmi_gixrf_exit_setup(inputF, photon%coords, photon%current_layer,&
+        new_dirv_coords, ex)
         !first the element independent part
-        temp_murhod = 0.0_C_DOUBLE
-        DO j=photon%current_layer,step_do_max,step_do_dir
-                temp_murhod = temp_murhod + photon%mus(j)*&
-                inputF%composition%layers(j)%density*distances(j)
-        ENDDO
-        Pesc_rayl = EXP(-temp_murhod)
+        Pesc_rayl = xmi_gixrf_exit_factor(inputF, ex, photon%energy, photon%mus,&
+        photon%current_layer, distances, step_do_max, step_do_dir)
 #if DEBUG == 1
         WRITE (*,'(A,ES14.5)') 'distances',distances(1)
         WRITE (*,'(A,ES12.4)') 'Pesc_rayl: ',Pesc_rayl
@@ -379,10 +383,10 @@ SUBROUTINE xmi_variance_reduction(photon, inputF, hdf5F, rng)
                 !
                 IF (photon%options%use_advanced_compton .EQ. 1) THEN
                         CALL xmi_compton_varred(photon, i, theta, phi, rng, inputF, hdf5F,&
-                        distances, detector_solid_angle, step_do_max,step_do_dir)
+                        distances, detector_solid_angle, step_do_max,step_do_dir, ex)
                 ELSE
                         CALL xmi_compton_varred2(photon, i, theta, phi, rng, inputF, hdf5F,&
-                        distances, detector_solid_angle, step_do_max,step_do_dir)
+                        distances, detector_solid_angle, step_do_max,step_do_dir, ex)
                 ENDIF
 
                 !
@@ -656,13 +660,11 @@ SUBROUTINE xmi_variance_reduction(photon, inputF, hdf5F, rng)
                         !mus=xmi_mu_calc(inputF%composition,&
                         !energy_fluo)
 
-                        temp_murhod = 0.0_C_DOUBLE
-                        DO j=photon%current_layer,step_do_max,step_do_dir
-                                temp_murhod = temp_murhod +&
-                                photon%precalc_mu_cs(j)%mu(layer%Z(i),ABS(line_new))*&
-                                inputF%composition%layers(j)%density*distances(j)
+                        DO j=1,inputF%composition%n_layers
+                                mus_line(j) = photon%precalc_mu_cs(j)%mu(layer%Z(i),ABS(line_new))
                         ENDDO
-                        Pesc = EXP(-temp_murhod)
+                        Pesc = xmi_gixrf_exit_factor(inputF, ex, energy_fluo, mus_line,&
+                        photon%current_layer, distances, step_do_max, step_do_dir)
                         !photon%variance_reduction(photon%current_layer,n_ia)%weight(i,ABS(line_new))&
                         != Pconv*Pdir_fluo*Pesc*photon%weight
                         !photon%variance_reduction(photon%current_layer,n_ia)%energy(i,ABS(line_new))&
@@ -750,7 +752,7 @@ SUBROUTINE xmi_fluorescence_yield_check_varred_optim(photon, rng, shell, hdf5_Z)
 ENDSUBROUTINE xmi_fluorescence_yield_check_varred_optim
 
 SUBROUTINE xmi_compton_varred(photon, i, theta, phi, rng, inputF, hdf5F,&
-        distances, detector_solid_angle, step_do_max,step_do_dir)
+        distances, detector_solid_angle, step_do_max,step_do_dir, ex)
         IMPLICIT NONE
         TYPE (xmi_photon), INTENT(INOUT) :: photon
         INTEGER (C_INT), INTENT(IN) :: i
@@ -761,6 +763,7 @@ SUBROUTINE xmi_compton_varred(photon, i, theta, phi, rng, inputF, hdf5F,&
         REAL (C_DOUBLE), DIMENSION(inputF%composition%n_layers), INTENT(IN) :: distances
         REAL (C_DOUBLE), INTENT(IN) :: detector_solid_angle
         INTEGER (C_INT), INTENT(IN) :: step_do_max, step_do_dir
+        TYPE (xmi_gixrf_exit), INTENT(IN) :: ex
         REAL (C_DOUBLE), ALLOCATABLE, DIMENSION(:) :: mus
         REAL (C_DOUBLE) :: energy_compton, temp_murhod, Pesc_comp
         REAL (C_DOUBLE) :: Pconv, Pdir
@@ -911,12 +914,8 @@ SUBROUTINE xmi_compton_varred(photon, i, theta, phi, rng, inputF, hdf5F,&
 
                 mus=xmi_mu_calc(inputF%composition,&
                 energy_compton)
-                temp_murhod = 0.0_C_DOUBLE
-                DO j=photon%current_layer,step_do_max,step_do_dir
-                temp_murhod = temp_murhod + mus(j)*&
-                inputF%composition%layers(j)%density*distances(j)
-                ENDDO
-                Pesc_comp = EXP(-temp_murhod)
+                Pesc_comp = xmi_gixrf_exit_factor(inputF, ex, energy_compton, mus,&
+                photon%current_layer, distances, step_do_max, step_do_dir)
                 Pconv = layer%weight(i)/photon%mus(photon%current_layer)
                 Pdir = detector_solid_angle&
                 *DCSP_Compt(layer%Z(i),photon%energy,&
@@ -947,7 +946,7 @@ SUBROUTINE xmi_compton_varred(photon, i, theta, phi, rng, inputF, hdf5F,&
 ENDSUBROUTINE xmi_compton_varred
 
 SUBROUTINE xmi_compton_varred2(photon, i, theta, phi, rng, inputF, hdf5F,&
-        distances, detector_solid_angle, step_do_max,step_do_dir)
+        distances, detector_solid_angle, step_do_max,step_do_dir, ex)
         IMPLICIT NONE
         TYPE (xmi_photon), INTENT(INOUT) :: photon
         INTEGER (C_INT), INTENT(IN) :: i
@@ -958,6 +957,7 @@ SUBROUTINE xmi_compton_varred2(photon, i, theta, phi, rng, inputF, hdf5F,&
         REAL (C_DOUBLE), DIMENSION(inputF%composition%n_layers), INTENT(IN) :: distances
         REAL (C_DOUBLE), INTENT(IN) :: detector_solid_angle
         INTEGER (C_INT), INTENT(IN) :: step_do_max, step_do_dir
+        TYPE (xmi_gixrf_exit), INTENT(IN) :: ex
         REAL (C_DOUBLE), ALLOCATABLE, DIMENSION(:) :: mus
         REAL (C_DOUBLE) :: energy_compton, temp_murhod, Pesc_comp
         REAL (C_DOUBLE) :: Pconv, Pdir
@@ -973,12 +973,8 @@ SUBROUTINE xmi_compton_varred2(photon, i, theta, phi, rng, inputF, hdf5F,&
                 inputF, hdf5F, energy_compton)
                 mus=xmi_mu_calc(inputF%composition,&
                 energy_compton)
-                temp_murhod = 0.0_C_DOUBLE
-                DO j=photon%current_layer,step_do_max,step_do_dir
-                temp_murhod = temp_murhod + mus(j)*&
-                inputF%composition%layers(j)%density*distances(j)
-                ENDDO
-                Pesc_comp = EXP(-temp_murhod)
+                Pesc_comp = xmi_gixrf_exit_factor(inputF, ex, energy_compton, mus,&
+                photon%current_layer, distances, step_do_max, step_do_dir)
                 Pconv = layer%weight(i)/photon%mus(photon%current_layer)
                 Pdir = detector_solid_angle&
                 *DCSP_Compt(layer%Z(i),photon%energy,&

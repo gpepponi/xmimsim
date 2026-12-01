@@ -219,6 +219,41 @@ xmimsim-gixrf -e 17.479 -p 2.5 --z-min -20 --z-max 50 --z-step 0.1 sample.xmsi
      -> CSV: z_nm, |E|², dP/dz               (standing wave / evanescent profile)
 ```
 
+## Grazing exit (GEXRF)
+
+In grazing incidence mode, each forced detection of the variance reduction
+(fluorescence lines, Rayleigh and Compton) uses a reciprocity factor when the
+direction from the interaction point to the sampled detector point leaves
+the surface below asin(0.2), about 11.5°. Below that angle, the
+straight-line attenuation exp(−Σμρd) through the sample layers is replaced
+by:
+
+    |E_j(u; E_line, θ_exit)|²
+
+This is the intensity that a unit plane wave of energy E_line, incident at
+the exit angle, produces at the emission depth. By optical reciprocity
+(Becker, Golovchenko & Patel, PRL 50, 153 (1983)), it is the angular
+distribution of radiation emitted from that depth. It includes:
+
+- the evanescent cut-off below the critical angle,
+- the enhancement just below and at the critical angle,
+- the standing-wave structure of layered samples,
+- roughness.
+
+Ambient layers above the sample are still crossed along straight lines.
+Above about 11.5° the reciprocity factor and the straight-line attenuation
+agree to better than 10⁻⁴, so the cheaper straight-line formula is kept
+there.
+
+Incidence and exit are independent: grazing incidence, grazing exit, or
+both together (GI-GE) all work.
+
+**Geometry.** The detector must resolve the exit angle. Put a small
+detector, or one behind a slit, far from the footprint, e.g. 10⁻⁴ cm² at
+20 cm (about 0.3 mrad). It needs a matching small beam footprint, since the
+exit angle varies across the illuminated area. `gixrf_make_input.py`
+generates such geometries.
+
 ## Limitations and possible next steps
 
 - **Ambient region:** the ambient medium is laterally infinite above the
@@ -227,10 +262,9 @@ xmimsim-gixrf -e 17.479 -p 2.5 --z-min -20 --z-max 50 --z-step 0.1 sample.xmsi
   belongs in the excitation absorbers.
 - **Gas inside the sample:** a gas layer at or below `reference_layer` is
   treated as part of the sample, and a warning is printed.
-- **Grazing exit (GEXRF):** this isn't included. Fluorescence leaving the
-  sample at grazing angles is still attenuated along straight lines,
-  without the reciprocal standing-wave factor. With the usual
-  detector-normal-to-surface geometry this doesn't matter.
+- **Grazing exit, brute-force mode:** the reciprocity factor (next section)
+  is applied only in the forced detections of variance-reduction mode. In
+  brute-force mode, photons still leave the sample along straight lines.
 - **Polarisation and refraction:**
   - Only s-polarisation is used for the Fresnel coefficients.
   - Refraction of the lateral position is ignored, which is negligible
@@ -241,6 +275,25 @@ xmimsim-gixrf -e 17.479 -p 2.5 --z-min -20 --z-max 50 --z-step 0.1 sample.xmsi
   the GUI layer dialog resets its roughness to 0.
 
 ## Validation
+
+### Grazing exit
+
+The test is Ni on Si with Mo Kα excitation. The detector is 10⁻⁴ cm² at
+20 cm, and the exit angle was scanned from 0.5 to 15 mrad. The simulated
+Ni Kα is compared with the reciprocity model ∫|E(z; Ni Kα, θ)|² dz over the
+Ni layer, computed independently with `xmimsim-gixrf -e 7.475`.
+
+- **1 nm Ni (ρ = 1) at 10 mrad incidence:** agreement within 0.2–3% from
+  1 to 15 mrad. The Si critical-angle peak at 4.1 mrad is reproduced.
+- **0.5 mrad:** the simulation is +10% above the model. That is the
+  detector's ±0.28 mrad angular acceptance averaging over a curve that
+  goes as θ², not a model error.
+- **20 nm Ni film at 45° incidence:** within 1.5% rms (3.5% at most),
+  including the evanescent cut-off and the Ni critical-angle peak at
+  8.4 mrad.
+- **Large-angle limit:** at 100 mrad exit, grazing mode and standard mode
+  agree within statistics (ratio 1.02 for the film, 1.04 for the thin
+  layer).
 
 ### Ambient air
 
