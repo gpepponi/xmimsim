@@ -187,6 +187,9 @@ TYPE, BIND(C) :: xmi_geometry
         REAL (C_DOUBLE) :: d_source_slit
         REAL (C_DOUBLE) :: slit_size_x
         REAL (C_DOUBLE) :: slit_size_y
+        REAL (C_DOUBLE) :: air_path_in
+        REAL (C_DOUBLE) :: air_path_out
+        INTEGER (C_INT) :: grazing_incidence
 ENDTYPE
 
 ! XmiEnergyDiscreteDistribution

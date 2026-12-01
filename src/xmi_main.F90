@@ -242,7 +242,7 @@ options, brute_historyPtr, var_red_historyPtr, solid_anglesCPtr) BIND(C,NAME='xm
 
         !grazing incidence mode: load optional f1/f2 tables (read-only
         !afterwards, hence safe within the OpenMP region)
-        IF (options%use_gixrf .EQ. 1_C_INT) THEN
+        IF (inputF%geometry%grazing_incidence .NE. 0_C_INT) THEN
                 IF (options%verbose .EQ. 1_C_INT) WRITE (output_unit,'(A)') &
                 'GIXRF mode: first interactions sampled from the wave field'
                 CALL xmi_gixrf_init(inputF, options%gixrf_nff_dir, options%verbose)
@@ -1274,7 +1274,7 @@ FUNCTION xmi_simulate_photon(photon, inputF, hdf5F,rng) RESULT(rv)
 #endif
 
                 gixrf_handled = .FALSE.
-                IF (photon%options%use_gixrf .EQ. 1_C_INT .AND. &
+                IF (inputF%geometry%grazing_incidence .NE. 0_C_INT .AND. &
                     photon%n_interactions .EQ. 0 .AND. &
                     photon%options%escape_ratios_mode .EQ. 0_C_INT) THEN
                         !grazing incidence: first interaction from the

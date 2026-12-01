@@ -84,6 +84,7 @@ int main(int argc, char **argv) {
 	GError *error = NULL;
 	GOptionContext *context;
 	xmi_main_options *options = xmi_main_options_new();
+	options->use_gixrf = -1; /* -1: take grazing incidence mode from the input file */
 
 	double *brute_history;
 	double *brute_historydef;
@@ -144,8 +145,8 @@ int main(int argc, char **argv) {
 	ADD_OPTION("set-threads",0,0,G_OPTION_ARG_INT, &options->omp_num_threads, "Sets the number of threads to NTHREADS (default=max)", "NTHREADS");
 	ADD_OPTION("enable-default-seeds", 0, 0, G_OPTION_ARG_NONE, &options->use_default_seeds, "Use default seeds for reproducible simulation results", NULL );
 	ADD_OPTION("disable-default-seeds", 0, G_OPTION_FLAG_REVERSE, G_OPTION_ARG_NONE, &options->use_default_seeds, "Disable default seeds for irreproducible simulation results (default)", NULL );
-	ADD_OPTION("enable-gixrf", 0, 0, G_OPTION_ARG_NONE, &options->use_gixrf, "Grazing incidence/total reflection mode: first interaction sampled from the X-ray standing wave/evanescent field in the layered sample", NULL );
-	ADD_OPTION("disable-gixrf", 0, G_OPTION_FLAG_REVERSE, G_OPTION_ARG_NONE, &options->use_gixrf, "Disable grazing incidence mode: Beer-Lambert sampling of the first interaction (default)", NULL );
+	ADD_OPTION("enable-gixrf", 0, 0, G_OPTION_ARG_NONE, &options->use_gixrf, "Force grazing incidence/total reflection mode (default: as set by <grazing_incidence> in the input file)", NULL );
+	ADD_OPTION("disable-gixrf", 0, G_OPTION_FLAG_REVERSE, G_OPTION_ARG_NONE, &options->use_gixrf, "Force standard mode (Beer-Lambert first interaction), even if the input file has <grazing_incidence>", NULL );
 	ADD_OPTION("gixrf-nff-dir", 0, 0, G_OPTION_ARG_FILENAME, &options->gixrf_nff_dir, "Directory with Henke style <symbol>.nff f1/f2 tables overriding xraylib optical constants in GIXRF mode", NULL );
 	ADD_OPTION("verbose", 'v', 0, G_OPTION_ARG_NONE, &options->verbose, "Verbose mode", NULL );
 	ADD_OPTION("very-verbose", 'V', 0, G_OPTION_ARG_NONE, &options->extra_verbose, "Even more verbose mode", NULL );
@@ -270,6 +271,16 @@ int main(int argc, char **argv) {
 	}
 	else if (options->verbose)
 		g_fprintf(stdout,"Inputfile %s successfully parsed\n", filenames[0]);
+
+	//--enable-gixrf on the command line switches on grazing incidence mode
+	//even if the input file has no <grazing_incidence> block
+	if (options->use_gixrf == 1)
+		input->geometry->grazing_incidence = 1;
+	else if (options->use_gixrf == 0)
+		input->geometry->grazing_incidence = 0;
+	options->use_gixrf = input->geometry->grazing_incidence ? 1 : 0;
+	if (input->geometry->grazing_incidence && options->verbose)
+		g_fprintf(stdout,"Grazing incidence mode: air path before/after footprint %g/%g cm\n", input->geometry->air_path_in, input->geometry->air_path_out);
 
 	if (options->extra_verbose)
 		xmi_input_print(input, stdout);

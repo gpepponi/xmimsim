@@ -127,14 +127,20 @@ SUBROUTINE xmi_gixrf_init(inputF, nff_dir, verbose)
         CHARACTER (LEN=:), ALLOCATABLE :: dir
         INTEGER :: i, j, Z
 
-        DO i=1,inputF%composition%n_layers
+        DO i=inputF%composition%reference_layer,inputF%composition%n_layers
                 IF (inputF%composition%layers(i)%density < 0.01_C_DOUBLE) THEN
                         WRITE (error_unit, '(A,I0,A)') 'GIXRF warning: layer ', i, &
-                        ' looks like a gas (density < 0.01 g/cm3). In GIXRF mode all '//&
-                        'sample layers are treated as a laterally infinite stratified medium; '//&
-                        'model air in the beam path with the excitation/detector absorbers instead.'
+                        ' looks like a gas (density < 0.01 g/cm3) but is part of the sample '//&
+                        '(at or below reference_layer). Put ambient air ABOVE the reference '//&
+                        'layer: it is then treated as the medium between sample and detector.'
                 ENDIF
         ENDDO
+        IF (inputF%composition%reference_layer > 1 .AND. &
+        inputF%geometry%air_path_in + inputF%geometry%air_path_out <= 0.0_C_DOUBLE .AND. &
+        verbose == 1) THEN
+                WRITE (output_unit, '(A)') 'GIXRF: ambient layers present but air_path_in/out '//&
+                'are zero: the primary and reflected beams will not interact in the ambient medium'
+        ENDIF
 
         IF (.NOT. C_ASSOCIATED(nff_dir)) RETURN
         dir = c_string_to_fortran(nff_dir)
@@ -311,15 +317,19 @@ SUBROUTINE xmi_gixrf_field(composition, E, sinphi, mus, sol)
         REAL (C_DOUBLE), INTENT(IN) :: E, sinphi
         REAL (C_DOUBLE), DIMENSION(:), INTENT(IN) :: mus
         TYPE (xmi_gixrf_solution), INTENT(INOUT) :: sol
-        REAL (C_DOUBLE), DIMENSION(composition%n_layers) :: delta, beta, d, sigma
-        INTEGER :: j, N
+        REAL (C_DOUBLE), DIMENSION(:), ALLOCATABLE :: delta, beta, d, sigma
+        INTEGER :: j, N, ref
 
-        N = composition%n_layers
+        !the layers above the reference layer form the ambient medium (e.g.
+        !air): they are not part of the optical stack (n = 1)
+        ref = composition%reference_layer
+        N = composition%n_layers - ref + 1
+        ALLOCATE(delta(N), beta(N), d(N), sigma(N))
         DO j=1,N
-                CALL xmi_gixrf_optical_constants(composition%layers(j), E, &
-                mus(j), delta(j), beta(j))
-                d(j) = composition%layers(j)%thickness
-                sigma(j) = composition%layers(j)%roughness
+                CALL xmi_gixrf_optical_constants(composition%layers(ref+j-1), E, &
+                mus(ref+j-1), delta(j), beta(j))
+                d(j) = composition%layers(ref+j-1)%thickness
+                sigma(j) = composition%layers(ref+j-1)%roughness
         ENDDO
         CALL xmi_gixrf_stack(N, E, sinphi, delta, beta, d, sigma, sol)
 ENDSUBROUTINE xmi_gixrf_field
@@ -543,8 +553,77 @@ FUNCTION xmi_gixrf_sample_depth(sol, j, xi) RESULT(u)
 ENDFUNCTION xmi_gixrf_sample_depth
 
 !
+! Optical depth along a ray in the ambient medium (layers 1..ref-1 above the
+! sample surface), from the footprint (s = 0) up to distance s = L along the
+! ray, the ray making glancing angle phi with the surface: the height above
+! the surface is s*sin(phi). Beyond the top of layer 1 there is vacuum.
+!
+FUNCTION ambient_tau(composition, mus, sinphi, L) RESULT(tau)
+        IMPLICIT NONE
+        TYPE (xmi_composition), INTENT(IN) :: composition
+        REAL (C_DOUBLE), DIMENSION(:), INTENT(IN) :: mus
+        REAL (C_DOUBLE), INTENT(IN) :: sinphi, L
+        REAL (C_DOUBLE) :: tau, s_lo, s_hi, h
+        INTEGER :: k
+
+        tau = 0.0_C_DOUBLE
+        h = 0.0_C_DOUBLE
+        DO k=composition%reference_layer-1,1,-1
+                s_lo = h/sinphi
+                h = h + composition%layers(k)%thickness
+                s_hi = MIN(h/sinphi, L)
+                IF (s_hi > s_lo) tau = tau + &
+                mus(k)*composition%layers(k)%density*(s_hi - s_lo)
+                IF (s_hi >= L) EXIT
+        ENDDO
+ENDFUNCTION ambient_tau
+
+!
+! Inverse of ambient_tau: distance s from the footprint at which the optical
+! depth (measured from the footprint outwards) equals tau; also returns the
+! ambient layer containing that point
+!
+SUBROUTINE ambient_s_at_tau(composition, mus, sinphi, tau, s, layer)
+        IMPLICIT NONE
+        TYPE (xmi_composition), INTENT(IN) :: composition
+        REAL (C_DOUBLE), DIMENSION(:), INTENT(IN) :: mus
+        REAL (C_DOUBLE), INTENT(IN) :: sinphi, tau
+        REAL (C_DOUBLE), INTENT(OUT) :: s
+        INTEGER, INTENT(OUT) :: layer
+        REAL (C_DOUBLE) :: acc, s_lo, s_hi, h, mul, dtau
+        INTEGER :: k
+
+        acc = 0.0_C_DOUBLE
+        h = 0.0_C_DOUBLE
+        s = 0.0_C_DOUBLE
+        layer = composition%reference_layer - 1
+        DO k=composition%reference_layer-1,1,-1
+                s_lo = h/sinphi
+                h = h + composition%layers(k)%thickness
+                s_hi = h/sinphi
+                mul = mus(k)*composition%layers(k)%density
+                dtau = mul*(s_hi - s_lo)
+                layer = k
+                IF (acc + dtau >= tau .OR. k == 1) THEN
+                        s = s_lo + (tau - acc)/mul
+                        RETURN
+                ENDIF
+                acc = acc + dtau
+        ENDDO
+ENDSUBROUTINE ambient_s_at_tau
+
+!
 ! Replace the Beer-Lambert sampling of the first interaction of a source
-! photon by the wave-field absorbed-power distribution.
+! photon by:
+!   - the incident beam in the ambient medium (air) over air_path_in before
+!     the footprint,
+!   - the wave-field absorbed-power distribution inside the sample,
+!   - the specularly reflected beam (intensity R) in the ambient medium over
+!     air_path_out after the footprint.
+! Summed over photons, the ambient medium above the footprint sees I0(1+R):
+! the interference term of the standing wave above the surface oscillates
+! with period lambda/(2 sin phi) (tens of nm) and averages out over the
+! (micrometre to millimetre high) excited gas volume.
 !
 ! On return:
 !   photon%inside = .TRUE.  -> photon positioned at its first interaction
@@ -558,11 +637,17 @@ SUBROUTINE xmi_gixrf_first_interaction(photon, inputF, rng)
         TYPE (xmi_input), INTENT(IN) :: inputF
         TYPE (xmi_rng), INTENT(IN) :: rng
         TYPE (xmi_gixrf_solution) :: sol
+        TYPE (xmi_plane) :: plane
+        TYPE (xmi_line) :: line
         REAL (C_DOUBLE) :: sinphi, xi, cum, u, depth, down, up, dummy
-        REAL (C_DOUBLE), DIMENSION(3) :: nv
-        INTEGER :: j, layer
+        REAL (C_DOUBLE) :: tau_in, tau_out, T_in, P_in, P_s, P_out, P_tot
+        REAL (C_DOUBLE) :: s, tau, Pesc_out
+        REAL (C_DOUBLE), DIMENSION(3) :: nv, footprint, dirv_ref, elecv_ref
+        INTEGER :: j, layer, ref, region
+        INTEGER, PARAMETER :: REGION_AIR_IN = 1, REGION_SAMPLE = 2, REGION_AIR_OUT = 3
 
         nv = inputF%geometry%n_sample_orientation
+        ref = inputF%composition%reference_layer
         sinphi = DOT_PRODUCT(photon%dirv, nv)
 
         IF (sinphi <= 1.0E-9_C_DOUBLE) THEN
@@ -572,10 +657,38 @@ SUBROUTINE xmi_gixrf_first_interaction(photon, inputF, rng)
                 RETURN
         ENDIF
 
+        !footprint: intersection with the sample surface
+        line%point = photon%coords
+        line%dirv = photon%dirv
+        plane%normv = nv
+        plane%point = [0.0_C_DOUBLE, 0.0_C_DOUBLE, inputF%composition%layers(ref)%Z_coord_begin]
+        IF (xmi_intersection_plane_line(plane, line, footprint) == 0) THEN
+                photon%inside = .FALSE.
+                photon%weight = 0.0_C_DOUBLE
+                RETURN
+        ENDIF
+        dirv_ref = photon%dirv - 2.0_C_DOUBLE*sinphi*nv
+        elecv_ref = photon%elecv - 2.0_C_DOUBLE*DOT_PRODUCT(photon%elecv, nv)*nv
+
         CALL xmi_gixrf_field(inputF%composition, photon%energy, sinphi, &
         photon%mus, sol)
 
-        IF (sol%A_total <= 0.0_C_DOUBLE) THEN
+        tau_in = 0.0_C_DOUBLE
+        tau_out = 0.0_C_DOUBLE
+        IF (ref > 1) THEN
+                tau_in = ambient_tau(inputF%composition, photon%mus, sinphi, &
+                inputF%geometry%air_path_in)
+                tau_out = ambient_tau(inputF%composition, photon%mus, sinphi, &
+                inputF%geometry%air_path_out)
+        ENDIF
+        T_in = EXP(-tau_in)
+        P_in = -expm1(-tau_in)
+        P_s = T_in*sol%A_total
+        Pesc_out = -expm1(-tau_out)
+        P_out = T_in*sol%R*Pesc_out
+        P_tot = P_in + P_s + P_out
+
+        IF (P_tot <= 0.0_C_DOUBLE) THEN
                 photon%inside = .FALSE.
                 photon%weight = 0.0_C_DOUBLE
                 RETURN
@@ -583,58 +696,100 @@ SUBROUTINE xmi_gixrf_first_interaction(photon, inputF, rng)
 
         IF (photon%options%use_variance_reduction == 1_C_INT) THEN
                 !forced interaction
-                photon%weight = photon%weight*sol%A_total
+                photon%weight = photon%weight*P_tot
+                xi = xmi_rng_uniform(rng)*P_tot
+                IF (xi < P_in) THEN
+                        region = REGION_AIR_IN
+                ELSEIF (xi < P_in + P_s) THEN
+                        region = REGION_SAMPLE
+                ELSE
+                        region = REGION_AIR_OUT
+                ENDIF
         ELSE
                 xi = xmi_rng_uniform(rng)
-                IF (xi < sol%R) THEN
-                        !specular reflection at the sample surface
-                        photon%dirv = photon%dirv - 2.0_C_DOUBLE*sinphi*nv
-                        photon%elecv = photon%elecv - 2.0_C_DOUBLE*&
-                        DOT_PRODUCT(photon%elecv, nv)*nv
-                        photon%inside = .FALSE.
-                        RETURN
-                ELSEIF (xi >= sol%R + sol%A_total) THEN
-                        !transmitted through the whole stack
-                        depth = SUM(sol%d(1:sol%n_layers))
-                        photon%coords = photon%coords + photon%dirv*depth/sinphi
-                        photon%inside = .FALSE.
-                        RETURN
+                IF (xi < P_in) THEN
+                        region = REGION_AIR_IN
+                ELSE
+                        xi = xmi_rng_uniform(rng)
+                        IF (xi < sol%R) THEN
+                                IF (xmi_rng_uniform(rng) < Pesc_out) THEN
+                                        region = REGION_AIR_OUT
+                                ELSE
+                                        !specularly reflected, leaves without
+                                        !interacting
+                                        photon%coords = footprint
+                                        photon%dirv = dirv_ref
+                                        photon%elecv = elecv_ref
+                                        photon%current_layer = MAX(ref - 1, 1)
+                                        photon%inside = .FALSE.
+                                        RETURN
+                                ENDIF
+                        ELSEIF (xi < sol%R + sol%A_total) THEN
+                                region = REGION_SAMPLE
+                        ELSE
+                                !transmitted through the whole stack
+                                depth = SUM(sol%d(1:sol%n_layers))
+                                photon%coords = footprint + photon%dirv*depth/sinphi
+                                photon%inside = .FALSE.
+                                RETURN
+                        ENDIF
                 ENDIF
         ENDIF
 
-        !select layer
-        xi = xmi_rng_uniform(rng)*sol%A_total
-        cum = 0.0_C_DOUBLE
-        layer = sol%n_layers
-        DO j=1,sol%n_layers
-                cum = cum + sol%absorbed(j)
-                IF (xi < cum) THEN
-                        layer = j
-                        EXIT
+        SELECT CASE (region)
+        CASE (REGION_AIR_IN)
+                !optical depth travelled from the start of the air path,
+                !converted to optical depth measured from the footprint
+                tau = -log1p(-xmi_rng_uniform(rng)*P_in)
+                CALL ambient_s_at_tau(inputF%composition, photon%mus, sinphi, &
+                MAX(tau_in - tau, 0.0_C_DOUBLE), s, layer)
+                photon%coords = footprint - photon%dirv*s
+                photon%current_layer = layer
+                photon%inside = .TRUE.
+        CASE (REGION_AIR_OUT)
+                tau = -log1p(-xmi_rng_uniform(rng)*Pesc_out)
+                CALL ambient_s_at_tau(inputF%composition, photon%mus, sinphi, &
+                tau, s, layer)
+                photon%coords = footprint + dirv_ref*s
+                photon%dirv = dirv_ref
+                photon%elecv = elecv_ref
+                photon%current_layer = layer
+                photon%inside = .TRUE.
+        CASE (REGION_SAMPLE)
+                !select layer
+                xi = xmi_rng_uniform(rng)*sol%A_total
+                cum = 0.0_C_DOUBLE
+                layer = sol%n_layers
+                DO j=1,sol%n_layers
+                        cum = cum + sol%absorbed(j)
+                        IF (xi < cum) THEN
+                                layer = j
+                                EXIT
+                        ENDIF
+                ENDDO
+
+                !select depth inside layer
+                u = xmi_gixrf_sample_depth(sol, layer, xmi_rng_uniform(rng))
+                depth = SUM(sol%d(1:layer-1)) + u
+
+                !move the photon along its incident direction (the lateral
+                !offset due to refraction is negligible compared to the
+                !beam footprint)
+                photon%coords = footprint + photon%dirv*depth/sinphi
+                photon%current_layer = ref - 1 + layer
+                photon%inside = .TRUE.
+
+                !incoming direction for the subsequent (Rayleigh/Compton)
+                !scattering event: downward (transmitted) or upward
+                !(reflected) plane wave according to their local intensities
+                dummy = xmi_gixrf_eval_intensity(sol, layer, u, down, up)
+                IF (up > 0.0_C_DOUBLE) THEN
+                        IF (xmi_rng_uniform(rng)*(down + up) < up) THEN
+                                photon%dirv = dirv_ref
+                                photon%elecv = elecv_ref
+                        ENDIF
                 ENDIF
-        ENDDO
-
-        !select depth inside layer
-        u = xmi_gixrf_sample_depth(sol, layer, xmi_rng_uniform(rng))
-        depth = SUM(sol%d(1:layer-1)) + u
-
-        !move the photon along its incident direction (the lateral offset
-        !due to refraction is negligible compared to the beam footprint)
-        photon%coords = photon%coords + photon%dirv*depth/sinphi
-        photon%current_layer = layer
-        photon%inside = .TRUE.
-
-        !incoming direction for the subsequent (Rayleigh/Compton) scattering
-        !event: choose between the downward (transmitted) and upward
-        !(reflected) plane wave according to their local intensities.
-        dummy = xmi_gixrf_eval_intensity(sol, layer, u, down, up)
-        IF (up > 0.0_C_DOUBLE) THEN
-                IF (xmi_rng_uniform(rng)*(down + up) < up) THEN
-                        photon%dirv = photon%dirv - 2.0_C_DOUBLE*sinphi*nv
-                        photon%elecv = photon%elecv - 2.0_C_DOUBLE*&
-                        DOT_PRODUCT(photon%elecv, nv)*nv
-                ENDIF
-        ENDIF
+        ENDSELECT
 ENDSUBROUTINE xmi_gixrf_first_interaction
 
 !
@@ -663,11 +818,13 @@ BIND(C,NAME='xmi_gixrf_scan')
         CALL C_F_POINTER(A, A_F, [inputF%composition%n_layers, INT(n_angles)])
         CALL xmi_gixrf_init(inputF, nff_dir, 0_C_INT)
         mus = xmi_mu_calc(inputF%composition, energy)
+        A_F = 0.0_C_DOUBLE
         DO i=1,n_angles
                 CALL xmi_gixrf_field(inputF%composition, energy, SIN(angles(i)), mus, sol)
                 R(i) = sol%R
                 T(i) = sol%T
-                A_F(:,i) = sol%absorbed
+                !ambient layers (above the reference layer) stay zero
+                A_F(inputF%composition%reference_layer:,i) = sol%absorbed
         ENDDO
 ENDSUBROUTINE xmi_gixrf_scan
 

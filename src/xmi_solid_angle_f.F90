@@ -247,6 +247,15 @@ collimator_heightPtr) BIND(C,NAME='xmi_solid_angle_inputs_f')
 
 
 
+        !grazing incidence: the first interactions are confined to the
+        !footprint region, the ambient air paths before/after it and, above
+        !the critical angle, a limited stretch of the sample along the beam
+        IF (inputF%geometry%grazing_incidence .NE. 0_C_INT) THEN
+                S1 = inputF%composition%layers(inputF%composition%reference_layer)%Z_coord_begin
+                S2 = S1 + MAX(inputF%geometry%air_path_out, MIN(S2 - S1, 1.0_C_DOUBLE))
+                S1 = S1 - inputF%geometry%air_path_in
+        ENDIF
+
         grid_dims_r(2) = MAX(xmi_distance_two_points([0.0_C_DOUBLE, 0.0_C_DOUBLE,S1],&
                                         inputF%geometry%p_detector_window),&
                                         xmi_distance_two_points([0.0_C_DOUBLE,&

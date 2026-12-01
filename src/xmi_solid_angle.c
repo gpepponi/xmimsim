@@ -425,6 +425,12 @@ int xmi_check_solid_angle_match(xmi_input *A, xmi_input *B) {
 	double *Z_coord_begin_a, *Z_coord_begin_b;
 	double *Z_coord_end_a, *Z_coord_end_b;
 
+	//grazing incidence: different interaction region -> grids not interchangeable
+	if (A->geometry->grazing_incidence != B->geometry->grazing_incidence)
+		return 0;
+	if (A->geometry->grazing_incidence && (fabs(A->geometry->air_path_in - B->geometry->air_path_in) > 1E-10 || fabs(A->geometry->air_path_out - B->geometry->air_path_out) > 1E-10))
+		return 0;
+
 	//composition
 	//new approach: compare extremes of the layer system
 	xmi_normalize_vector_double(A->geometry->n_sample_orientation, 3);
