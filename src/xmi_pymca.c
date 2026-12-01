@@ -394,7 +394,7 @@ static int read_detector_params(GKeyFile *pymcaFile, xmi_detector **detector) {
 
 	rv = 0;
 
-	*detector = g_malloc(sizeof(xmi_detector));
+	*detector = g_malloc0(sizeof(xmi_detector));
 
 	//get parameters from result, if available
 	params = g_key_file_get_string_list(pymcaFile, "result", "fittedpar", &nparams, NULL);

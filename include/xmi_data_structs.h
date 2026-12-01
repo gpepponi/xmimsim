@@ -284,6 +284,13 @@ typedef struct _xmi_detector xmi_detector;
  * @nchannels: number of channels of the generated spectrum.
  * @n_crystal_layers: number of layers in the detector crystal. This should always be one...
  * @crystal_layers: (array length=n_crystal_layers): an array containing the different layers of the detectory crystal.
+ * @response_model: detector response model: 0 = built-in empirical (Gaussian + step + exponential tail), 1 = Scholze & Procop, X-Ray Spectrom. 38 (2009) 312 (physical model of incomplete charge collection, shelf and front-contact effects).
+ * @sp_C0: Scholze-Procop: charge collection efficiency at the front interface.
+ * @sp_a: Scholze-Procop: exponent of the charge collection efficiency curve C(z) = C0 + (1-C0)(z/z0)^a.
+ * @sp_z0: Scholze-Procop: depth (cm) below which the charge is fully collected.
+ * @sp_contact_Z: Scholze-Procop: atomic number of the front contact (dead layer) material (0: none).
+ * @sp_contact_thickness: Scholze-Procop: thickness (cm) of the front contact/dead layer.
+ * @sp_pair_energy: Scholze-Procop: mean electron-hole pair creation energy (eV), e.g. 3.8 for Si(Li) at 77 K, 3.66 for SDD.
  *
  * This struct contains a description of the detector and its associated electronics..
  */
@@ -298,6 +305,13 @@ struct _xmi_detector {
 	int nchannels;
 	int n_crystal_layers;
 	xmi_layer *crystal_layers;
+	int response_model;
+	double sp_C0;
+	double sp_a;
+	double sp_z0;
+	int sp_contact_Z;
+	double sp_contact_thickness;
+	double sp_pair_energy;
 };
 
 xmi_detector* xmi_detector_new(XmiDetectorConvolutionProfile detector_type, double live_time, double pulse_width, double gain, double zero, double fano, double noise, int nchannels, int n_crystal_layers, xmi_layer *crystal_layers);
