@@ -89,10 +89,86 @@ Beer–Lambert to better than 10⁻⁶ (see `tests/test-gixrf-field.F90`).
 
 ## Usage
 
+Grazing incidence mode is part of the experiment description: add a
+`<grazing_incidence>` block at the end of `<geometry>`:
+
+```xml
+<geometry>
+  ...
+  <slit_size>...</slit_size>
+  <grazing_incidence>
+    <air_path_in>3</air_path_in>    <!-- cm of ambient medium along the beam before the footprint -->
+    <air_path_out>3</air_path_out>  <!-- cm along the specularly reflected beam after it -->
+  </grazing_incidence>
+</geometry>
 ```
-xmimsim --enable-gixrf sample.xmsi
-xmimsim --enable-gixrf --gixrf-nff-dir=/path/to/henke sample.xmsi
+
+Then run as usual:
+
 ```
+xmimsim sample.xmsi
+xmimsim --gixrf-nff-dir=/path/to/henke sample.xmsi
+```
+
+The command-line flags override the file:
+
+- `--enable-gixrf` forces grazing incidence mode, with zero air paths if the
+  file has no block.
+- `--disable-gixrf` forces standard mode.
+
+The output `.xmso` records the mode that was actually used. Grids cached in
+the solid-angle file are kept separate for grazing incidence and standard
+runs.
+
+### Ambient air between sample and detector
+
+Layers **above `reference_layer`** are the ambient medium (typically air).
+Layers from `reference_layer` down are the sample. The ambient layers are
+not part of the optical stack (n = 1), but they do interact with photons:
+
+- **Incident beam:** it crosses `air_path_in` cm of ambient medium before the
+  footprint, where it can be Rayleigh or Compton scattered or photoabsorbed
+  (e.g. Ar K).
+- **Reflected beam:** the specular beam, with intensity R(φ)·I₀, crosses
+  `air_path_out` cm after the footprint in the same way.
+- **Everything leaving the sample:** fluorescence and scattered photons see
+  the ambient layers as ordinary slabs. They are attenuated and can interact
+  (e.g. excite Ar) on their way to the detector.
+- **Interactions in the air:** photons that interact there go through the
+  normal Monte Carlo, including detector forcing.
+
+The ambient layers are stacked upwards from the sample surface. Make their
+total thickness at least the sample–detector distance; the attenuation
+towards the detector is cut off at the detector window.
+
+A typical setup is a 1 cm air layer above the sample, with the detector
+window 1 cm above the surface:
+
+```xml
+<layer>   <!-- layer 1: air (ambient) -->
+  <element><atomic_number>7</atomic_number><weight_fraction>75.5</weight_fraction></element>
+  <element><atomic_number>8</atomic_number><weight_fraction>23.2</weight_fraction></element>
+  <element><atomic_number>18</atomic_number><weight_fraction>1.3</weight_fraction></element>
+  <density>0.001205</density>
+  <thickness>1</thickness>
+</layer>
+<layer> ... sample layers ... </layer>
+<reference_layer>2</reference_layer>
+```
+
+**Standing wave above the surface.** Where the incident and reflected beams
+overlap, |E(z)|² = 1 + R + 2√R cos(2k sinφ z + arg r). The fringe period is
+λ/(2 sinφ), tens of nm, while the excited gas sheet is micrometres to
+millimetres high. The interference term therefore averages out, and the
+ambient medium sees I₀(1 + R). Below the critical angle that is about 2× the
+incident intensity. The Monte Carlo reproduces this by following each
+photon's incident ray (weight 1) and reflected ray (weight R).
+
+**Choosing the air paths.** Set `air_path_in` and `air_path_out` to the
+lengths of beam in air that the detector can see: from the collimator, slit
+or vacuum exit to the footprint, and from the footprint to where the
+reflected beam leaves the field of view. Points far from the detector add
+little, because the solid angle is computed for each interaction point.
 
 ### Interface roughness
 
@@ -145,9 +221,12 @@ xmimsim-gixrf -e 17.479 -p 2.5 --z-min -20 --z-max 50 --z-step 0.1 sample.xmsi
 
 ## Limitations and possible next steps
 
-- **Gas layers:** all sample layers are part of the optical stack. Don't put
-  an air layer in `composition`; use the excitation and detector absorbers
-  instead. A warning is printed if a layer has density < 0.01 g/cm³.
+- **Ambient region:** the ambient medium is laterally infinite above the
+  sample, and the primary-beam paths in it are straight segments of the given
+  lengths. Beam-path air further upstream, outside the detector's view, still
+  belongs in the excitation absorbers.
+- **Gas inside the sample:** a gas layer at or below `reference_layer` is
+  treated as part of the sample, and a warning is printed.
 - **Grazing exit (GEXRF):** this isn't included. Fluorescence leaving the
   sample at grazing angles is still attenuated along straight lines,
   without the reciprocal standing-wave factor. With the usual
@@ -162,6 +241,23 @@ xmimsim-gixrf -e 17.479 -p 2.5 --z-min -20 --z-max 50 --z-step 0.1 sample.xmsi
   the GUI layer dialog resets its roughness to 0.
 
 ## Validation
+
+### Ambient air
+
+The test sample was 1 nm Ni on Si, with 3 cm air paths and the detector 1 cm
+above the sample, simulated with 10⁶ photons per angle.
+
+- **Ar Kα from the primary beam:** it follows I₀(1 + R(φ)), with a plateau
+  about 2× higher below θc (Si). Agreement is within ±4%, which is the Monte
+  Carlo statistics.
+- **Multi-interaction contribution:** about 4% of the Ar above θc comes from
+  sample-emitted radiation absorbed in the air.
+- **Ni Kα attenuation by air:** the transmission with air is 0.983 at 1 mrad
+  and 0.981 at 6 mrad. The xraylib estimate (3 cm incident path plus 1 cm
+  exit) is 0.983.
+- **Scatter from air:** at 1 mrad, with the primary beam in air, Compton is
+  10× and Rayleigh 13× what they are without it, so air dominates the scatter
+  background under total reflection. At 4 mrad air adds only 1–9%.
 
 Validation is done by `tests/test-gixrf-field.F90`, which runs under
 `make check`. It covers:

@@ -978,11 +978,9 @@ gboolean xmi_msim_job_start(XmiMsimJob *job, GError **error) {
 		g_ptr_array_add(job->argv, g_strdup("--disable-default-seeds"));
 	}
 
-	if (job->options->use_gixrf) {
+	/* only force it on: otherwise the <grazing_incidence> element of the input file decides */
+	if (job->options->use_gixrf == 1) {
 		g_ptr_array_add(job->argv, g_strdup("--enable-gixrf"));
-	}
-	else {
-		g_ptr_array_add(job->argv, g_strdup("--disable-gixrf"));
 	}
 
 	if (job->options->extra_verbose) {

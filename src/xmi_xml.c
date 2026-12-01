@@ -665,6 +665,26 @@ static int xmi_read_input_geometry(xmlDocPtr doc, xmlNodePtr node, xmi_geometry 
 				subsubnode = xmlNextElementSibling(subsubnode);
 			}
 		}
+		else if (!xmlStrcmp(subnode->name,(const xmlChar *) "grazing_incidence")) {
+			(*geometry)->grazing_incidence = 1;
+			subsubnode = xmlFirstElementChild(subnode);
+			while (subsubnode != NULL) {
+				double *target = NULL;
+				if (!xmlStrcmp(subsubnode->name,(const xmlChar *) "air_path_in"))
+					target = &((*geometry)->air_path_in);
+				else if (!xmlStrcmp(subsubnode->name,(const xmlChar *) "air_path_out"))
+					target = &((*geometry)->air_path_out);
+				if (target) {
+					txt = xmlNodeGetContent(subsubnode->children);
+					if(sscanf((const char *)txt,"%lg",target) != 1) {
+						g_set_error(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error reading in %s of xml file", subsubnode->name);
+						return 0;
+					}
+					xmlFree(txt);
+				}
+				subsubnode = xmlNextElementSibling(subsubnode);
+			}
+		}
 		subnode = xmlNextElementSibling(subnode);
 	}
 
@@ -1729,6 +1749,11 @@ int xmi_write_input_xml_body(xmlDocPtr doc, xmlNodePtr subroot, xmi_input *input
 	nodePtr2 = xmlNewChild(nodePtr1, NULL, BAD_CAST "slit_size", NULL);
 	xmi_new_child_printf(nodePtr2, BAD_CAST "slit_size_x", "%g", input->geometry->slit_size_x);
 	xmi_new_child_printf(nodePtr2, BAD_CAST "slit_size_y", "%g", input->geometry->slit_size_y);
+	if (input->geometry->grazing_incidence) {
+		nodePtr2 = xmlNewChild(nodePtr1, NULL, BAD_CAST "grazing_incidence", NULL);
+		xmi_new_child_printf(nodePtr2, BAD_CAST "air_path_in", "%g", input->geometry->air_path_in);
+		xmi_new_child_printf(nodePtr2, BAD_CAST "air_path_out", "%g", input->geometry->air_path_out);
+	}
 
 	//excitation
 	nodePtr1 = xmlNewChild(subroot, NULL, BAD_CAST "excitation", NULL);

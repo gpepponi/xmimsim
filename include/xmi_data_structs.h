@@ -113,6 +113,9 @@ typedef struct _xmi_geometry xmi_geometry;
  * @d_source_slit: the distance between source and (virtual) slits, in cm.
  * @slit_size_x: the height of the slits, in cm.
  * @slit_size_y: the width of the slits, in cm.
+ * @air_path_in: grazing incidence mode only: length (cm, along the beam) of the path in the ambient medium (the layers above reference_layer, e.g. air) before the beam footprint. The primary beam can interact (scatter, excite e.g. Ar) along this path.
+ * @air_path_out: grazing incidence mode only: length (cm, along the specularly reflected beam) of the path in the ambient medium after the footprint.
+ * @grazing_incidence: if non-zero, the first interaction of source photons is computed from the X-ray standing wave/evanescent field in the sample (GIXRF/TXRF mode).
  *
  * A struct containing a description of the experiment geometry. Collimators are optional: to disable them set both #collimator_height and #collimator_diameter to 0.
  */
@@ -127,6 +130,9 @@ struct _xmi_geometry {
 	double d_source_slit;
 	double slit_size_x;
 	double slit_size_y;
+	double air_path_in;
+	double air_path_out;
+	int grazing_incidence;
 };
 
 xmi_geometry* xmi_geometry_new(double d_sample_source, double n_sample_orientation[3], double p_detector_window[3], double n_detector_orientation[3], double area_detector, double collimator_height, double collimator_diameter, double d_source_slit, double slit_size_x, double slit_size_y);

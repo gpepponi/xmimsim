@@ -1022,6 +1022,11 @@ after_composition:
 		goto after_geometry;
 	}
 
+	if (input->geometry->air_path_in < 0.0 || input->geometry->air_path_out < 0.0) {
+		rv |= XMI_INPUT_GEOMETRY;
+		goto after_geometry;
+	}
+
 after_geometry:
 
 	// excitation
@@ -1310,6 +1315,7 @@ void xmi_input_print(xmi_input *input, FILE *fPtr) {
 	fprintf(fPtr, "d_source_slit: %g\n",input->geometry->d_source_slit);
 	fprintf(fPtr, "slit_size_x: %g\n",input->geometry->slit_size_x);
 	fprintf(fPtr, "slit_size_y: %g\n",input->geometry->slit_size_y);
+	fprintf(fPtr, "grazing_incidence: %d (air path in %g cm, out %g cm)\n",input->geometry->grazing_incidence, input->geometry->air_path_in, input->geometry->air_path_out);
 	fprintf(fPtr, "\n");
 
 	//excitation
@@ -2279,6 +2285,12 @@ gboolean xmi_geometry_equals(xmi_geometry *A, xmi_geometry *B) {
 	}
 
 	XMI_IF_COMPARE_GEOMETRY(d_sample_source)
+	if (A->grazing_incidence != B->grazing_incidence)
+		return FALSE;
+	if (A->grazing_incidence) {
+		XMI_IF_COMPARE_GEOMETRY2(air_path_in)
+		XMI_IF_COMPARE_GEOMETRY2(air_path_out)
+	}
 	double *temparr1 = g_memdup(A->n_sample_orientation,sizeof(double) * 3);
 	double *temparr2 = g_memdup(B->n_sample_orientation,sizeof(double) * 3);
 	xmi_normalize_vector_double(temparr1, 3);

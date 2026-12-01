@@ -587,7 +587,7 @@ static int read_geometry(GKeyFile *pymcaFile, xmi_geometry **geometry) {
 
 
 	//allocate memory
-	*geometry = (xmi_geometry *) g_malloc(sizeof(xmi_geometry));
+	*geometry = (xmi_geometry *) g_malloc0(sizeof(xmi_geometry));
 
 
 	//calculate sample normal using Matrix angles alpha and beta
