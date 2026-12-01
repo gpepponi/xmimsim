@@ -274,6 +274,13 @@ TYPE, BIND(C) :: xmi_detectorC
         INTEGER (C_INT) :: nchannels
         INTEGER (C_INT) :: n_crystal_layers
         TYPE (C_PTR) :: crystal_layers
+        INTEGER (C_INT) :: response_model
+        REAL (C_DOUBLE) :: sp_C0
+        REAL (C_DOUBLE) :: sp_a
+        REAL (C_DOUBLE) :: sp_z0
+        INTEGER (C_INT) :: sp_contact_Z
+        REAL (C_DOUBLE) :: sp_contact_thickness
+        REAL (C_DOUBLE) :: sp_pair_energy
 ENDTYPE
 
 TYPE :: xmi_detector
@@ -287,6 +294,11 @@ TYPE :: xmi_detector
         INTEGER (C_INT) :: nchannels
         INTEGER (C_INT) :: n_crystal_layers
         TYPE (xmi_layer), ALLOCATABLE, DIMENSION(:) :: crystal_layers
+        INTEGER (C_INT) :: response_model = 0
+        REAL (C_DOUBLE) :: sp_C0, sp_a, sp_z0
+        INTEGER (C_INT) :: sp_contact_Z = 0
+        REAL (C_DOUBLE) :: sp_contact_thickness = 0.0_C_DOUBLE
+        REAL (C_DOUBLE) :: sp_pair_energy = 3.8_C_DOUBLE
         !below is not present in C variable!!!
         LOGICAL :: collimator_present
         REAL (C_DOUBLE) :: detector_radius
@@ -973,6 +985,13 @@ SUBROUTINE xmi_input_C2F(xmi_inputC_in,xmi_inputFPtr) BIND(C,NAME='xmi_input_C2F
         xmi_inputF%detector%zero= xmi_detector_temp%zero
         xmi_inputF%detector%fano= xmi_detector_temp%fano
         xmi_inputF%detector%noise= xmi_detector_temp%noise
+        xmi_inputF%detector%response_model = xmi_detector_temp%response_model
+        xmi_inputF%detector%sp_C0 = xmi_detector_temp%sp_C0
+        xmi_inputF%detector%sp_a = xmi_detector_temp%sp_a
+        xmi_inputF%detector%sp_z0 = xmi_detector_temp%sp_z0
+        xmi_inputF%detector%sp_contact_Z = xmi_detector_temp%sp_contact_Z
+        xmi_inputF%detector%sp_contact_thickness = xmi_detector_temp%sp_contact_thickness
+        xmi_inputF%detector%sp_pair_energy = xmi_detector_temp%sp_pair_energy
         xmi_inputF%detector%nchannels = xmi_detector_temp%nchannels
         xmi_inputF%detector%n_crystal_layers =&
         xmi_detector_temp%n_crystal_layers

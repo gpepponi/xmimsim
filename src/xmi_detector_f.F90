@@ -20,6 +20,7 @@ MODULE xmimsim_detector
 
 USE, INTRINSIC :: ISO_C_BINDING
 USE :: xmimsim_aux
+USE :: xmimsim_detector_sp
 USE :: omp_lib
 USE :: easyRNG, ONLY : &
         xmi_rng_type => easy_rng_type, &
@@ -279,8 +280,10 @@ SUBROUTINE xmi_detector_convolute_history(&
         TYPE (xmi_input), POINTER :: inputF
         INTEGER (C_INT) :: i, j, k, l
         REAL (C_DOUBLE) :: counts, line_energy, det_corr
+        TYPE (xmi_sp_params) :: sp
 
         CALL C_F_POINTER(inputFPtr, inputF)
+        IF (inputF%detector%response_model == 1) CALL xmi_sp_setup(inputF, sp)
         CALL C_F_POINTER(historyPtr, history,&
         [inputF%general%n_interactions_trajectory, 383+2, 100])
 
@@ -299,6 +302,8 @@ SUBROUTINE xmi_detector_convolute_history(&
                           xmi_mu_calc(inputF%absorbers%det_layers(l),&
                           line_energy))
                   ENDDO
+                  IF (inputF%detector%response_model == 1) &
+                  det_corr = det_corr*xmi_sp_contact_transmission(sp, line_energy)
                   DO l=1,inputF%detector%n_crystal_layers
                           det_corr = -1.0 * det_corr * EXPM1(-1.0_C_DOUBLE*&
                           inputF%detector%crystal_layers(l)%density*&
@@ -340,6 +345,9 @@ channels_convPtr, options, escape_ratiosCPtr, n_interactions&
         INTEGER (C_INT) :: I0, I, j
         REAL (C_DOUBLE) :: E0, E, B0, FWHM, A0, A3, A4, ALFA, X, G, F, my_sum,&
         CBG
+        TYPE (xmi_sp_params) :: sp
+        REAL (C_DOUBLE), DIMENSION(:), ALLOCATABLE :: sp_kernel
+        INTEGER :: jmax
 
 
 
@@ -422,6 +430,13 @@ channels_convPtr, options, escape_ratiosCPtr, n_interactions&
                         xmi_mu_calc(inputF%absorbers%det_layers(j),&
                         i*inputF%detector%gain+inputF%detector%zero))
                 ENDDO
+                IF (inputF%detector%response_model == 1) THEN
+                        !Scholze-Procop: front contact/dead layer in front of
+                        !the active crystal
+                        IF (i == 0) CALL xmi_sp_setup(inputF, sp)
+                        det_corr = det_corr*xmi_sp_contact_transmission(sp, &
+                        MAX(i*inputF%detector%gain+inputF%detector%zero, 1.0E-3_C_DOUBLE))
+                ENDIF
                 DO j=1,inputF%detector%n_crystal_layers
                         det_corr = -1.0 * det_corr * EXPM1(-1.0_C_DOUBLE*&
                         inputF%detector%crystal_layers(j)%density*&
@@ -478,6 +493,20 @@ channels_convPtr, options, escape_ratiosCPtr, n_interactions&
                 n_interactions
 #endif
 
+        IF (inputF%detector%response_model == 1) THEN
+                !physical response function (Scholze & Procop 2009),
+                !valid from 0.1 keV upwards
+                CALL xmi_sp_setup(inputF, sp)
+                ALLOCATE(sp_kernel(0:nlim))
+                DO I0=0,nlim
+                        E0 = inputF%detector%zero + inputF%detector%gain*I0
+                        IF (E0 .LT. 0.1_C_DOUBLE .OR. channels_temp(I0) == 0.0_C_DOUBLE) CYCLE
+                        CALL xmi_sp_kernel(sp, E0, inputF%detector%zero, &
+                        inputF%detector%gain, sp_kernel)
+                        channels_conv = channels_conv + sp_kernel*channels_temp(I0)
+                ENDDO
+                DEALLOCATE(sp_kernel)
+        ELSE
         DO I0=0,nlim
                 E0 = inputF%detector%zero + inputF%detector%gain*I0
                 IF (E0 .LT. 1.0_C_DOUBLE) CYCLE
@@ -535,6 +564,7 @@ channels_convPtr, options, escape_ratiosCPtr, n_interactions&
                 ENDDO
 
         ENDDO
+        ENDIF
 
         IF (options%use_poisson == 1_C_INT) THEN
                 IF (options%verbose == 1_C_INT)&
@@ -557,6 +587,34 @@ channels_convPtr, options, escape_ratiosCPtr, n_interactions&
 
         RETURN
 ENDSUBROUTINE xmi_detector_convolute_spectrum
+
+!
+! parameters of the Scholze-Procop response from the input: the crystal is
+! described by the dominant element of the first crystal layer
+!
+SUBROUTINE xmi_sp_setup(inputF, sp)
+        IMPLICIT NONE
+        TYPE (xmi_input), INTENT(IN) :: inputF
+        TYPE (xmi_sp_params), INTENT(OUT) :: sp
+        INTEGER :: j
+
+        sp%noise = inputF%detector%noise
+        sp%fano = inputF%detector%fano
+        sp%pair_energy = inputF%detector%sp_pair_energy
+        sp%C0 = inputF%detector%sp_C0
+        sp%a = inputF%detector%sp_a
+        sp%z0 = inputF%detector%sp_z0
+        sp%contact_Z = inputF%detector%sp_contact_Z
+        sp%contact_thickness = inputF%detector%sp_contact_thickness
+        sp%crystal_Z = inputF%detector%crystal_layers(1)%Z(&
+        MAXLOC(inputF%detector%crystal_layers(1)%weight, DIM=1))
+        sp%crystal_density = inputF%detector%crystal_layers(1)%density
+        sp%crystal_thickness = 0.0_C_DOUBLE
+        DO j=1,inputF%detector%n_crystal_layers
+                sp%crystal_thickness = sp%crystal_thickness + &
+                inputF%detector%crystal_layers(j)%thickness
+        ENDDO
+ENDSUBROUTINE xmi_sp_setup
 
 SUBROUTINE xmi_detector_escape(channels_conv,inputF,escape_ratios)
         IMPLICIT NONE

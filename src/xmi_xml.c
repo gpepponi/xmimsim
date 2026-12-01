@@ -1151,6 +1151,51 @@ static int xmi_read_input_detector(xmlDocPtr doc, xmlNodePtr node, xmi_detector 
 			}
 			xmlFree(txt);
 		}
+		else if (!xmlStrcmp(subnode->name,(const xmlChar*) "response_function")) {
+			xmlChar *model = xmlGetProp(subnode, BAD_CAST "model");
+			if (model == NULL || xmlStrcmp(model, BAD_CAST "scholze_procop")) {
+				g_set_error(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "unknown detector response_function model %s", model ? (char *) model : "(none)");
+				if (model) xmlFree(model);
+				return 0;
+			}
+			xmlFree(model);
+			(*detector)->response_model = 1;
+			(*detector)->sp_pair_energy = 3.8;
+			subsubnode = xmlFirstElementChild(subnode);
+			while (subsubnode != NULL) {
+				double *dtarget = NULL;
+				if (!xmlStrcmp(subsubnode->name, BAD_CAST "C0")) dtarget = &((*detector)->sp_C0);
+				else if (!xmlStrcmp(subsubnode->name, BAD_CAST "a")) dtarget = &((*detector)->sp_a);
+				else if (!xmlStrcmp(subsubnode->name, BAD_CAST "z0")) dtarget = &((*detector)->sp_z0);
+				else if (!xmlStrcmp(subsubnode->name, BAD_CAST "pair_energy")) dtarget = &((*detector)->sp_pair_energy);
+				if (dtarget) {
+					txt = xmlNodeGetContent(subsubnode->children);
+					if (sscanf((const char *)txt,"%lg", dtarget) != 1) {
+						g_set_error(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error reading in %s of response_function", subsubnode->name);
+						return 0;
+					}
+					xmlFree(txt);
+				}
+				else if (!xmlStrcmp(subsubnode->name, BAD_CAST "front_contact")) {
+					xmlNodePtr n3 = xmlFirstElementChild(subsubnode);
+					while (n3 != NULL) {
+						txt = xmlNodeGetContent(n3->children);
+						int ok = 1;
+						if (!xmlStrcmp(n3->name, BAD_CAST "atomic_number"))
+							ok = sscanf((const char *)txt, "%i", &((*detector)->sp_contact_Z)) == 1;
+						else if (!xmlStrcmp(n3->name, BAD_CAST "thickness"))
+							ok = sscanf((const char *)txt, "%lg", &((*detector)->sp_contact_thickness)) == 1;
+						xmlFree(txt);
+						if (!ok) {
+							g_set_error(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error reading in front_contact %s", n3->name);
+							return 0;
+						}
+						n3 = xmlNextElementSibling(n3);
+					}
+				}
+				subsubnode = xmlNextElementSibling(subsubnode);
+			}
+		}
 		else if (!xmlStrcmp(subnode->name,(const xmlChar*) "crystal")) {
 			subsubnode = xmlFirstElementChild(subnode);
 			while (subsubnode != NULL) {
@@ -1794,6 +1839,18 @@ int xmi_write_input_xml_body(xmlDocPtr doc, xmlNodePtr subroot, xmi_input *input
 	g_free(detector_type);
 	if (xmi_write_layer_xml_body(doc, nodePtr2, input->detector->crystal_layers, input->detector->n_crystal_layers, error) == 0) {
 		return 0;
+	}
+	if (input->detector->response_model == 1) {
+		xmlNodePtr fc_node;
+		nodePtr2 = xmlNewChild(nodePtr1, NULL, BAD_CAST "response_function", NULL);
+		xmlNewProp(nodePtr2, BAD_CAST "model", BAD_CAST "scholze_procop");
+		xmi_new_child_printf(nodePtr2, BAD_CAST "C0", "%g", input->detector->sp_C0);
+		xmi_new_child_printf(nodePtr2, BAD_CAST "a", "%g", input->detector->sp_a);
+		xmi_new_child_printf(nodePtr2, BAD_CAST "z0", "%g", input->detector->sp_z0);
+		fc_node = xmlNewChild(nodePtr2, NULL, BAD_CAST "front_contact", NULL);
+		xmi_new_child_printf(fc_node, BAD_CAST "atomic_number", "%i", input->detector->sp_contact_Z);
+		xmi_new_child_printf(fc_node, BAD_CAST "thickness", "%g", input->detector->sp_contact_thickness);
+		xmi_new_child_printf(nodePtr2, BAD_CAST "pair_energy", "%g", input->detector->sp_pair_energy);
 	}
 
 	return 1;

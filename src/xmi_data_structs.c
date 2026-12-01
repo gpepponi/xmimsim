@@ -1207,6 +1207,13 @@ after_absorbers:
 		rv |= XMI_INPUT_DETECTOR;
 		goto after_detector;
 	}
+	if (input->detector->response_model == 1 && (input->detector->sp_C0 < 0.0 || input->detector->sp_C0 > 1.0 ||
+	    input->detector->sp_a <= 0.0 || input->detector->sp_z0 <= 0.0 || input->detector->sp_contact_thickness < 0.0 ||
+	    input->detector->sp_contact_Z < 0 || input->detector->sp_contact_Z > 94 || input->detector->sp_pair_energy <= 0.0)) {
+		rv |= XMI_INPUT_DETECTOR;
+		goto after_detector;
+	}
+
 	if (input->detector->noise <= 0.0) {
 		rv |= XMI_INPUT_DETECTOR;
 		goto after_detector;
@@ -1356,6 +1363,10 @@ void xmi_input_print(xmi_input *input, FILE *fPtr) {
 	fprintf(fPtr, "zero: %g\n", input->detector->zero);
 	fprintf(fPtr, "fano: %g\n", input->detector->fano);
 	fprintf(fPtr, "noise: %g\n", input->detector->noise);
+	if (input->detector->response_model == 1)
+		fprintf(fPtr, "response function: Scholze-Procop C0=%g a=%g z0=%g cm contact Z=%d thickness=%g cm pair energy=%g eV\n",
+			input->detector->sp_C0, input->detector->sp_a, input->detector->sp_z0, input->detector->sp_contact_Z,
+			input->detector->sp_contact_thickness, input->detector->sp_pair_energy);
 	fprintf(fPtr, "nchannels: %i\n", input->detector->nchannels);
 	fprintf(fPtr, "detector crystal\n");
 	for (i = 0 ; i < input->detector->n_crystal_layers ; i++) {
@@ -2069,6 +2080,17 @@ gboolean xmi_detector_equals(xmi_detector *A, xmi_detector *B) {
 	XMI_IF_COMPARE_DETECTOR(zero)
 	XMI_IF_COMPARE_DETECTOR(fano)
 	XMI_IF_COMPARE_DETECTOR(noise)
+
+	if (A->response_model != B->response_model)
+		return FALSE;
+	if (A->response_model == 1) {
+		if (A->sp_contact_Z != B->sp_contact_Z)
+			return FALSE;
+		if (fabs(A->sp_C0 - B->sp_C0) > 1E-10 || fabs(A->sp_a - B->sp_a) > 1E-10 ||
+		    fabs(A->sp_z0 - B->sp_z0) > 1E-14 || fabs(A->sp_contact_thickness - B->sp_contact_thickness) > 1E-14 ||
+		    fabs(A->sp_pair_energy - B->sp_pair_energy) > 1E-10)
+			return FALSE;
+	}
 
 	if (A->nchannels != B->nchannels) {
 		return FALSE;

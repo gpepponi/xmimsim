@@ -85,6 +85,20 @@ if get_option('custom-detector-response')
   }}
 endif
 
+# Fortran unit tests of library modules: they use the .mod files that the
+# library target writes into its private directory.
+fortran_tests = {
+  'test-detector-sp': 'test-detector-sp.F90',
+}
+foreach name, src : fortran_tests
+  test(name, executable(name, src,
+      include_directories: [libxmimsim.private_dir_include()],
+      dependencies: [libxmimsim_dep, xraylib_f03_dep],
+    ),
+    timeout: 120,
+  )
+endforeach
+
 foreach name, t : tests
   exe = executable(name, name + '.c',
     include_directories: test_inc,
