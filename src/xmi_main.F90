@@ -22,6 +22,7 @@ USE :: xmimsim_aux
 USE :: xmimsim_varred
 USE :: xmimsim_detector
 USE :: xmimsim_glib
+USE :: xmimsim_gixrf
 USE :: easyRNG, ONLY : &
         xmi_ran_cauchy => easy_ran_cauchy, &
         xmi_ran_gaussian_ziggurat => easy_ran_gaussian_ziggurat, &
@@ -238,6 +239,14 @@ options, brute_historyPtr, var_red_historyPtr, solid_anglesCPtr) BIND(C,NAME='xm
         !ENDIF
 
         rng_type = xmi_rng_mt19937
+
+        !grazing incidence mode: load optional f1/f2 tables (read-only
+        !afterwards, hence safe within the OpenMP region)
+        IF (options%use_gixrf .EQ. 1_C_INT) THEN
+                IF (options%verbose .EQ. 1_C_INT) WRITE (output_unit,'(A)') &
+                'GIXRF mode: first interactions sampled from the wave field'
+                CALL xmi_gixrf_init(inputF, options%gixrf_nff_dir, options%verbose)
+        ENDIF
 
         n_photons_sim = 0_C_INT64_T
 
@@ -1203,6 +1212,7 @@ FUNCTION xmi_simulate_photon(photon, inputF, hdf5F,rng) RESULT(rv)
         REAL (C_DOUBLE) :: r_random_layer_sum
         REAL (C_DOUBLE) :: Pabs, Pabs2, negln, my_sum,temp_sum, temp_prod
         INTEGER :: my_index
+        LOGICAL :: gixrf_handled
 
         rv = 0
         terminated = .FALSE.
@@ -1263,8 +1273,19 @@ FUNCTION xmi_simulate_photon(photon, inputF, hdf5F,rng) RESULT(rv)
                 WRITE (*,'(A,I2)') 'step_do_dir: ',step_do_dir
 #endif
 
+                gixrf_handled = .FALSE.
+                IF (photon%options%use_gixrf .EQ. 1_C_INT .AND. &
+                    photon%n_interactions .EQ. 0 .AND. &
+                    photon%options%escape_ratios_mode .EQ. 0_C_INT) THEN
+                        !grazing incidence: first interaction from the
+                        !standing wave / evanescent wave field
+                        CALL xmi_gixrf_first_interaction(photon, inputF, rng)
+                        gixrf_handled = .TRUE.
+                ENDIF
 !!old
-                IF ((photon%options%escape_ratios_mode .EQ. 1 .AND.&
+                IF (gixrf_handled) THEN
+                        CONTINUE
+                ELSEIF ((photon%options%escape_ratios_mode .EQ. 1 .AND.&
                     photon%n_interactions .EQ. 1) .OR. &
                     (photon%options%use_variance_reduction .EQ. 0_C_INT .AND.&
                     photon%options%escape_ratios_mode .EQ. 0_C_INT)) THEN

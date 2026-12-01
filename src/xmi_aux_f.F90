@@ -144,6 +144,7 @@ TYPE, BIND(C) :: xmi_layerC
         TYPE (C_PTR) :: weight
         REAL (C_DOUBLE) :: density
         REAL (C_DOUBLE) :: thickness
+        REAL (C_DOUBLE) :: roughness
 ENDTYPE
 
 TYPE :: xmi_layer
@@ -152,6 +153,7 @@ TYPE :: xmi_layer
         REAL (C_DOUBLE), ALLOCATABLE,DIMENSION(:) :: weight
         REAL (C_DOUBLE) :: density
         REAL (C_DOUBLE) :: thickness
+        REAL (C_DOUBLE) :: roughness = 0.0_C_DOUBLE
         TYPE (xmi_hdf5_ZPtr), ALLOCATABLE, DIMENSION(:) :: xmi_hdf5_Z_local
         REAL (C_DOUBLE) :: thickness_along_Z
         REAL (C_DOUBLE) :: Z_coord_begin
@@ -339,6 +341,8 @@ TYPE, BIND(C) :: xmi_main_options
         TYPE (C_PTR) :: custom_detector_response = C_NULL_PTR
         INTEGER (C_INT) :: use_advanced_compton = 0_C_INT
         INTEGER (C_INT) :: use_default_seeds = 0_C_INT
+        INTEGER (C_INT) :: use_gixrf = 0_C_INT
+        TYPE (C_PTR) :: gixrf_nff_dir = C_NULL_PTR
 ENDTYPE xmi_main_options
 
 !
@@ -838,6 +842,8 @@ SUBROUTINE xmi_input_C2F(xmi_inputC_in,xmi_inputFPtr) BIND(C,NAME='xmi_input_C2F
                 xmi_layer_temp(i)%density
                 xmi_inputF%composition%layers(i)%thickness = &
                 xmi_layer_temp(i)%thickness
+                xmi_inputF%composition%layers(i)%roughness = &
+                xmi_layer_temp(i)%roughness
                 CALL C_F_POINTER &
                 (xmi_layer_temp(i)%Z,Z_temp,[xmi_layer_temp(i)%n_elements]  )
                 ALLOCATE(xmi_inputF%composition%layers(i)%Z(xmi_layer_temp(i)%n_elements))

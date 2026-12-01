@@ -530,7 +530,7 @@ xmi_layer* xmimsim_gui_get_user_defined_layer(const gchar *layer_name) {
 		return NULL;
 	}
 
-	xmi_layer *layer = (xmi_layer *) g_malloc(sizeof(xmi_layer));
+	xmi_layer *layer = (xmi_layer *) g_malloc0(sizeof(xmi_layer));
 	//fill her up
 	layer->n_elements = (int) Zlen;
 	layer->Z = (int *) xmi_memdup(Z, sizeof(int)*Zlen);

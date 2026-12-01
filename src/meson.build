@@ -15,6 +15,7 @@ libxmimsim_sources = files(
   'xmi_data_f.F90',
   'xmi_data.c',
   'xmi_solid_angle_f.F90',
+  'xmi_gixrf.F90',
   'xmi_variance_reduction.F90',
   'xmi_detector_f.F90',
   'xmi_main.F90',

@@ -419,7 +419,7 @@ static void xmi_msim_gui_layer_dialog_get_composition(XmiMsimGuiLayerDialog *dia
 }
 
 xmi_layer* xmi_msim_gui_layer_dialog_get_layer(XmiMsimGuiLayerDialog *dialog) {
-  xmi_layer *rv = (xmi_layer *) g_malloc(sizeof(xmi_layer));
+  xmi_layer *rv = (xmi_layer *) g_malloc0(sizeof(xmi_layer));
   xmi_msim_gui_layer_dialog_get_composition(dialog, &rv->n_elements, &rv->Z, &rv->weight);
 
   rv->density = g_ascii_strtod(gtk_entry_get_text(GTK_ENTRY(dialog->densityEntry)), NULL);

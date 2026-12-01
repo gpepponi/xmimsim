@@ -59,6 +59,7 @@ typedef struct _xmi_layer xmi_layer;
  * @weight: (array length=n_elements): an array containing the element weights. The sum of these weights should be 1.
  * @density: the density of the layer, expressed in g/cm3.
  * @thickness: the thickness of the layer, expressed in cm.
+ * @roughness: the rms roughness (Nevot-Croce) of the top interface of the layer, expressed in cm. Only used in grazing incidence (GIXRF) mode. Default: 0.
  *
  * A struct containing a description of a layer, a concept used in several more types. In XMI-MSIM, layers are assumed to be defined within just one dimension, along the sample normal vector, and are infinite in the two dimensions orthogonal to this vector.
  */
@@ -68,6 +69,7 @@ struct _xmi_layer {
 	double *weight;
 	double density;
 	double thickness;
+	double roughness;
 };
 
 xmi_layer* xmi_layer_new(int n_elements, int *Z, double *weight, double density, double thickness);
@@ -473,6 +475,8 @@ typedef struct _xmi_main_options xmi_main_options;
  * @custom_detector_response: path to custom detector reponse plugin
  * @use_advanced_compton: use advanced and more accurate model to simulate Compton peaks
  * @use_default_seeds: whether a set of default seeds should be used. Required for exact reproducible simulations
+ * @use_gixrf: compute the first interaction of source photons from the wave field in the layered sample (grazing incidence XRF / TXRF: standing waves, evanescent field, interface roughness)
+ * @gixrf_nff_dir: optional directory with Henke style f1/f2 tables (<symbol>.nff) overriding the xraylib optical constants in GIXRF mode
  *
  * A struct containing all options for an XMI-MSIM simulation
  */
@@ -492,6 +496,8 @@ struct _xmi_main_options {
 	char *custom_detector_response; //default : NULL
 	int use_advanced_compton; //default : 0
 	int use_default_seeds; // default : 0
+	int use_gixrf; // default : 0
+	char *gixrf_nff_dir; // default : NULL
 };
 
 xmi_main_options* xmi_main_options_new(void);

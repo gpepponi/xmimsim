@@ -144,6 +144,9 @@ int main(int argc, char **argv) {
 	ADD_OPTION("set-threads",0,0,G_OPTION_ARG_INT, &options->omp_num_threads, "Sets the number of threads to NTHREADS (default=max)", "NTHREADS");
 	ADD_OPTION("enable-default-seeds", 0, 0, G_OPTION_ARG_NONE, &options->use_default_seeds, "Use default seeds for reproducible simulation results", NULL );
 	ADD_OPTION("disable-default-seeds", 0, G_OPTION_FLAG_REVERSE, G_OPTION_ARG_NONE, &options->use_default_seeds, "Disable default seeds for irreproducible simulation results (default)", NULL );
+	ADD_OPTION("enable-gixrf", 0, 0, G_OPTION_ARG_NONE, &options->use_gixrf, "Grazing incidence/total reflection mode: first interaction sampled from the X-ray standing wave/evanescent field in the layered sample", NULL );
+	ADD_OPTION("disable-gixrf", 0, G_OPTION_FLAG_REVERSE, G_OPTION_ARG_NONE, &options->use_gixrf, "Disable grazing incidence mode: Beer-Lambert sampling of the first interaction (default)", NULL );
+	ADD_OPTION("gixrf-nff-dir", 0, 0, G_OPTION_ARG_FILENAME, &options->gixrf_nff_dir, "Directory with Henke style <symbol>.nff f1/f2 tables overriding xraylib optical constants in GIXRF mode", NULL );
 	ADD_OPTION("verbose", 'v', 0, G_OPTION_ARG_NONE, &options->verbose, "Verbose mode", NULL );
 	ADD_OPTION("very-verbose", 'V', 0, G_OPTION_ARG_NONE, &options->extra_verbose, "Even more verbose mode", NULL );
 	ADD_OPTION("version", 0, 0, G_OPTION_ARG_NONE, &version, "Display version information", NULL );

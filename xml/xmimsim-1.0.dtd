@@ -28,7 +28,8 @@ along with this program.  If not, see http://www.gnu.org/licenses/.
 
 <!ELEMENT composition (layer+, reference_layer)>
 <!ELEMENT reference_layer (#PCDATA)>
-<!ELEMENT layer (element+,density,thickness)>
+<!ELEMENT layer (element+,density,thickness,roughness?)>
+<!ELEMENT roughness (#PCDATA)>
 <!ELEMENT element (atomic_number,weight_fraction)>
 <!ELEMENT atomic_number (#PCDATA)>
 <!ELEMENT weight_fraction (#PCDATA)>

@@ -21,7 +21,7 @@ typedef struct {
 } SetupData;
 
 static xmi_layer* create_layer(int Z, double rho, double thickness) {
-	xmi_layer* rv = (xmi_layer *) g_malloc(sizeof(xmi_layer));
+	xmi_layer* rv = (xmi_layer *) g_malloc0(sizeof(xmi_layer));
 	rv->n_elements = 1;
 	rv->Z = (int *) g_malloc(sizeof(int));
 	rv->Z[0] = Z;
