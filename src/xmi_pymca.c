@@ -563,6 +563,7 @@ static int read_absorbers (GKeyFile *pymcaFile, xmi_layer **layers, int *n_layer
 		//density and thickness
 		(*layers+*n_layers-1)->density = g_ascii_strtod(strings[2],NULL);
 		(*layers+*n_layers-1)->thickness= g_ascii_strtod(strings[3],NULL);
+		(*layers+*n_layers-1)->roughness = 0.0;
 		g_strfreev(strings);
 
 	}
@@ -767,6 +768,7 @@ static int read_multilayer_composition(GKeyFile *pymcaFile, xmi_layer **multilay
 			//density and thickness
 			(*multilayer_layers+*n_multilayer_layers-1)->density = g_ascii_strtod(strings2[2],NULL);
 			(*multilayer_layers+*n_multilayer_layers-1)->thickness= g_ascii_strtod(strings2[3],NULL);
+			(*multilayer_layers+*n_multilayer_layers-1)->roughness = 0.0;
 
 			g_strfreev(strings2);
 			g_free(buffer);
@@ -787,6 +789,7 @@ static int read_multilayer_composition(GKeyFile *pymcaFile, xmi_layer **multilay
 		//get density and thickness
 		(*multilayer_layers)->density = g_ascii_strtod(strings[2],NULL);
 		(*multilayer_layers)->thickness= g_ascii_strtod(strings[3],NULL);
+		(*multilayer_layers)->roughness = 0.0;
 	}
 
 	if (!use_single_run) {
@@ -1661,6 +1664,7 @@ xmi_layer xmi_ilay_composition_pymca(xmi_layer *matrix, xmi_pymca *pymca_aux , d
 	rv.weight = (double *) g_malloc(sizeof(double)*(matrix->n_elements+pymca_aux->n_z_arr_quant));
 	rv.density = matrix->density;
 	rv.thickness = matrix->thickness;
+	rv.roughness = 0.0;
 
 	if (pymca_aux->usematrix) {
 		for (i = 0 ; i < matrix->n_elements ; i++) {
@@ -1818,6 +1822,7 @@ xmi_layer xmi_ilay_composition_pymca(xmi_layer *matrix, xmi_pymca *pymca_aux , d
 
 	rv.density = matrix->density;
 	rv.thickness= matrix->thickness;
+	rv.roughness = 0.0;
 
 
 

@@ -978,6 +978,13 @@ gboolean xmi_msim_job_start(XmiMsimJob *job, GError **error) {
 		g_ptr_array_add(job->argv, g_strdup("--disable-default-seeds"));
 	}
 
+	if (job->options->use_gixrf) {
+		g_ptr_array_add(job->argv, g_strdup("--enable-gixrf"));
+	}
+	else {
+		g_ptr_array_add(job->argv, g_strdup("--disable-gixrf"));
+	}
+
 	if (job->options->extra_verbose) {
 		g_ptr_array_add(job->argv, g_strdup("--very-verbose"));
 	}
@@ -997,6 +1004,12 @@ gboolean xmi_msim_job_start(XmiMsimJob *job, GError **error) {
 	gchar *temp = g_strdup(job->options->custom_detector_response);
 	if (temp && strlen(g_strstrip(temp))) {
 		g_ptr_array_add(job->argv, g_strdup_printf("--custom-detector-response=%s", temp));
+	}
+	g_free(temp);
+
+	temp = g_strdup(job->options->gixrf_nff_dir);
+	if (temp && strlen(g_strstrip(temp))) {
+		g_ptr_array_add(job->argv, g_strdup_printf("--gixrf-nff-dir=%s", temp));
 	}
 	g_free(temp);
 

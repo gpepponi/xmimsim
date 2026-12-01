@@ -148,7 +148,7 @@ static void setup_data_composition(SetupDataComposition *data, gconstpointer use
 	data->composition = g_malloc(sizeof(xmi_composition));
 	data->composition->reference_layer = 1;
 	data->composition->n_layers = 1;
-	data->composition->layers = g_malloc(sizeof(xmi_layer));
+	data->composition->layers = g_malloc0(sizeof(xmi_layer));
 	data->composition->layers[0].n_elements = 2;
 	data->composition->layers[0].Z = g_malloc(sizeof(int) * 2);
 	data->composition->layers[0].weight = g_malloc(sizeof(double) * 2);

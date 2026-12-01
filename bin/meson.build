@@ -33,6 +33,7 @@ simple_tools = {
   'xmso2xmsi': 'xmso2xmsi.c',
   'xmso2spe': 'xmso2spe.c',
   'xmso2csv': 'xmso2csv.c',
+  'xmimsim-gixrf': 'xmimsim-gixrf.c',
   'xmso2htm': 'xmso2htm.c',
   'xmsi2xrmc': 'xmsi2xrmc.c',
   'xmsa2xmso': 'xmsa2xmso.c',

@@ -413,7 +413,7 @@ static void layer_right_click_menu_delete_cb(GtkWidget *widget, XmiMsimGuiLayerB
 static void clipboard_receive_layer_cb(GtkClipboard *clipboard, GtkSelectionData *selection_data, XmiMsimGuiLayerBox *self) {
 
 	const guchar *data = gtk_selection_data_get_data(selection_data);
-	xmi_layer *clipboard_layer = g_malloc(sizeof(xmi_layer));
+	xmi_layer *clipboard_layer = g_malloc0(sizeof(xmi_layer));
 	size_t offset = 0;
 	memcpy(&clipboard_layer->n_elements, data + offset, sizeof(int));
 	offset += sizeof(int);
@@ -875,7 +875,7 @@ xmi_composition* xmi_msim_gui_layer_box_get_composition(XmiMsimGuiLayerBox *self
 	xmi_composition *rv = g_malloc(sizeof(xmi_composition));
 	rv->n_layers = self->layer_array->len;
 
-	rv->layers = g_malloc(sizeof(xmi_layer) * self->layer_array->len);
+	rv->layers = g_malloc0(sizeof(xmi_layer) * self->layer_array->len);
 	unsigned int i;
 
 	for (i = 0 ; i < self->layer_array->len ; i++) {

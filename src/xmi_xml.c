@@ -1185,6 +1185,7 @@ static int xmi_read_input_layer(xmlDocPtr doc, xmlNodePtr node, xmi_layer *layer
 	n_elements = 0;
 	Z = NULL;
 	weight = NULL;
+	layer->roughness = 0.0;
 
 
 	subnode = xmlFirstElementChild(node);
@@ -1241,6 +1242,15 @@ static int xmi_read_input_layer(xmlDocPtr doc, xmlNodePtr node, xmi_layer *layer
 			if(sscanf((const char *)txt,"%lg",&(layer->thickness)) != 1) {
 				fprintf(stderr,"error reading in thickness of xml file\n");
 				g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error reading in thickness of xml file");
+				return 0;
+			}
+			xmlFree(txt);
+		}
+		else if (!xmlStrcmp(subnode->name,(const xmlChar *) "roughness")) {
+			txt = xmlNodeGetContent(subnode->children);
+			if(sscanf((const char *)txt,"%lg",&(layer->roughness)) != 1) {
+				fprintf(stderr,"error reading in roughness of xml file\n");
+				g_set_error_literal(error, XMI_MSIM_ERROR, XMI_MSIM_ERROR_XML, "error reading in roughness of xml file");
 				return 0;
 			}
 			xmlFree(txt);
@@ -2567,6 +2577,9 @@ int xmi_write_layer_xml_body(xmlDocPtr doc, xmlNodePtr subroot, xmi_layer *layer
 		g_free(weight);
 		xmi_new_child_printf(nodePtr1, BAD_CAST "density", "%g", layers[i].density);
 		xmi_new_child_printf(nodePtr1, BAD_CAST "thickness", "%g", layers[i].thickness);
+		//only written when non-zero: keeps files readable by older versions
+		if (layers[i].roughness > 0.0)
+			xmi_new_child_printf(nodePtr1, BAD_CAST "roughness", "%g", layers[i].roughness);
 	}
 
 	return 1;

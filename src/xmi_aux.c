@@ -92,7 +92,7 @@ struct compoundData *xmi_layer2compoundData(xmi_layer *xl) {
 xmi_layer *compoundDataNIST2xmi_layer( struct compoundDataNIST *cd) {
 	xmi_layer *rv;
 
-	rv = (xmi_layer *) g_malloc(sizeof(xmi_layer));
+	rv = (xmi_layer *) g_malloc0(sizeof(xmi_layer));
 
 		rv->n_elements = cd->nElements;
 		rv->Z = (int *) xmi_memdup(cd->Elements, sizeof(int)*cd->nElements);
@@ -103,7 +103,7 @@ xmi_layer *compoundDataNIST2xmi_layer( struct compoundDataNIST *cd) {
 xmi_layer *compoundData2xmi_layer( struct compoundData *cd) {
 	xmi_layer *rv;
 
-	rv = (xmi_layer *) g_malloc(sizeof(xmi_layer));
+	rv = (xmi_layer *) g_malloc0(sizeof(xmi_layer));
 
 		rv->n_elements = cd->nElements;
 		rv->Z = (int *) xmi_memdup(cd->Elements, sizeof(int)*cd->nElements);

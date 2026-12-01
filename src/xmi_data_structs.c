@@ -82,6 +82,9 @@ gboolean xmi_layer_equals(xmi_layer *A, xmi_layer *B) {
 		if (fabs(A->thickness- B->thickness)/A->thickness > XMI_COMPARE_THRESHOLD) {
 			return FALSE;
 		}
+		if (fabs(A->roughness - B->roughness) > XMI_COMPARE_THRESHOLD * (fabs(A->roughness) + 1E-12)) {
+			return FALSE;
+		}
 	}
 	return TRUE;
 }
@@ -528,6 +531,7 @@ void xmi_layer_copy(xmi_layer *A, xmi_layer **B) {
 	(*B)->n_elements = A->n_elements;
 	(*B)->density = A->density;
 	(*B)->thickness = A->thickness;
+	(*B)->roughness = A->roughness;
 	(*B)->Z = (int *) g_memdup(A->Z, A->n_elements*sizeof(int));
 	(*B)->weight = (double*) g_memdup(A->weight, A->n_elements*sizeof(double));
 }
@@ -539,6 +543,7 @@ void xmi_layer_copy2(xmi_layer *A, xmi_layer *B) {
 	B->n_elements = A->n_elements;
 	B->density = A->density;
 	B->thickness = A->thickness;
+	B->roughness = A->roughness;
 	B->Z = (int *) g_memdup(A->Z, A->n_elements*sizeof(int));
 	B->weight = (double*) g_memdup(A->weight, A->n_elements*sizeof(double));
 }
@@ -1266,6 +1271,7 @@ void xmi_layer_print(xmi_layer *layer, FILE *fPtr) {
 	}
 	fprintf(fPtr, "density: %g\n",layer->density);
 	fprintf(fPtr, "thickness: %g\n",layer->thickness);
+	fprintf(fPtr, "roughness: %g\n",layer->roughness);
 }
 
 /**
@@ -2543,7 +2549,9 @@ static const xmi_main_options __default_main_options = {
         .extra_verbose = 0,
         .custom_detector_response = NULL,
         .use_advanced_compton = 0,
-        .use_default_seeds = 0
+        .use_default_seeds = 0,
+        .use_gixrf = 0,
+        .gixrf_nff_dir = NULL
 };
 
 #ifndef QUICKLOOK
@@ -2575,6 +2583,7 @@ void xmi_main_options_free(xmi_main_options *options) {
 	if (!options)
 		return;
 	g_free(options->custom_detector_response);	
+	g_free(options->gixrf_nff_dir);
 	g_free(options);
 }
 
@@ -2590,6 +2599,7 @@ void xmi_main_options_copy(xmi_main_options *A, xmi_main_options **B) {
 	if (!*B)
 		return;
 	(*B)->custom_detector_response = g_strdup(A->custom_detector_response);
+	(*B)->gixrf_nff_dir = g_strdup(A->gixrf_nff_dir);
 }
 #endif
 
